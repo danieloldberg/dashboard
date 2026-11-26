@@ -25,7 +25,7 @@ Det här är det fina med att motorn är en egen fil:
 
 Du rör **inte** `aura_dashboard.yaml` – dina inställningar ligger kvar precis som de är. Kommer en uppdatering med nya inställningar står de beskrivna här i instruktionsboken, och du lägger bara till de rader du vill ha.
 
-Under **Hushåll → Utseende** visar en liten knapp vilken version som körs (se 9.4).
+Under **System → Utseende** visar en liten knapp vilken version som körs (se 9.4).
 
 **Snabbstart:** varje surfplatta och mobil sparar en kopia av motorn. Därför visas sidan direkt när du öppnar den, i stället för att först ladda ner hela motorn (ca 400 kB) – det märks mest på mobilen utanför hemmet. Samtidigt kollar Aura i bakgrunden om `motor.js` har ändrats; har den det byts motorn ut av sig själv efter en sekund eller två. Under *Diagnos* ser du hur lång tid starten tog och om den kom från den sparade kopian eller laddades ner.
 
@@ -53,9 +53,9 @@ En entitet är det Home Assistant kallar en enskild lampa, sensor eller knapp. A
 ## 2. Utseende
 
 ```yaml
-_hem_namn: Din_gata            # står stort i bilden på startsidan
+_hem_namn: Symfonigatan 7      # står stort i bilden på startsidan
 _plats: Borås                  # rubrik på väderkortet
-_tema: ljus                    # ljus = kräm och brons, mork = marinblått och indigo, noir = svart och champagne
+_tema: ljus                    # ljus = kräm och brons, linne = ljust och salvia, mork = marinblått och indigo, noir = svart och champagne, glas = startbilden suddig bakom frostat glas, aurora = norrsken bakom frostat glas
 _accent: ''                    # egen huvudfärg, t.ex. '#2F80ED'. Tomt = temats färg
 _bakgrundsbild: hem.jpg        # stora bilden på startsidan. Tomt = mönster
 ```
@@ -254,7 +254,7 @@ _party_url: ''
 
 ```yaml
 _elpris: sensor.tibber_prices
-_el_prefix: din_Prefix     # början på dina Tibber-sensorer
+_el_prefix: symfonigatan_7     # början på dina Tibber-sensorer
 _elomrade: SE3
 _el_billig: 1                  # kr/kWh – under detta: grön stapel
 _el_dyr: 2                     # kr/kWh – över detta: röd stapel
@@ -785,11 +785,13 @@ _vaxter:
     max: 60
 ```
 
-**Flera robotdammsugare:** lägg till dem efter varandra i listan, som i exemplet ovan.
+**Robotdammsugare av alla märken:** med `_dammsugare: []` hittar Aura själv alla robotar (`vacuum.*`), deras batteri och karta (en kamera eller bild med *map* eller *karta* i namnet, som börjar som roboten). Knappen *Karta* visas bara om en karta finns. Med `_dammsugare: false` visas inget kort.
+
+**Flera robotdammsugare:** de hittas själv, eller så skriver du dem efter varandra i listan, som i exemplet ovan.
 - **Startsidan:** varje robot får en egen ruta under *Mina enheter*. Trycker du på rutan öppnas just den roboten på Hushåll-sidan.
 - **Hushåll-sidan:** robotkortet får flikar överst, en per robot. En pulserande prick visar vilken som städar just nu.
 - **`batteri`** behövs bara om roboten inte själv rapporterar batterinivå.
-- **`popup: '#dammsugare'`** gör att rutan, robotbilden och knappen *Karta* öppnar en egen pop-up i stället för "Mer info", till exempel bubble-card med Dreame-kartan. Pop-up-kortet läggs längst ner i filen under `views:`, bredvid Aura-kortet i samma `vertical-stack`. Dess `hash:` måste vara exakt samma som `popup:`.
+- **`popup: '#dammsugare'`** gör att rutan, robotbilden och knappen *Karta* öppnar en egen pop-up i stället. Det är ett valfritt tillägg för Dreame och Mova, se [`dammsugare_popup.yaml`](../dashboard/dammsugare_popup.yaml).
 - **Äldre format:** det fungerar fortfarande, alltså `_dammsugare: vacuum.x` tillsammans med `_dammsugare_namn` och `_dammsugare_batteri`.
 
 **Kaffemaskin (Home Connect):** skriv bara *början* på entiteterna. Med `_kaffe: kaffemaskin` letar Aura efter:
@@ -835,19 +837,22 @@ Etiketten visar *Mår bra*, *Ansträngd* eller *Hög belastning*. Vill du dölja
 
 ### 9.3 Utseende: byt tema
 
-Under **Hushåll → Utseende** byter du tema med ett tryck. Valet sparas i just den enheten, så surfplattan kan vara mörk medan mobilen är ljus.
+Under **System → Utseende** byter du tema med ett tryck. Valet sparas i just den enheten, så surfplattan kan vara mörk medan mobilen är ljus.
 
 | Tema | Färger |
 |---|---|
 | **Ljus** | Kräm och brons |
 | **Mörk** | Marinblått och indigo |
 | **Noir** | Djupt varmt svart och champagneguld, med jadegrönt för "allt bra" |
+| **Linne** | Ljust linne och salviagrönt |
+| **Glas** | Din startbild suddig bakom frostade glaskort |
+| **Aurora** | Ett levande norrsken bakom frostade glaskort |
 
-`_tema:` i `mitt_hem` (`ljus`, `mork` eller `noir`) bestämmer vad nya enheter startar med.
+`_tema:` i `mitt_hem` (`ljus`, `linne`, `mork`, `noir`, `glas` eller `aurora`) bestämmer vad nya enheter startar med.
 
 ### 9.4 Diagnos
 
-Uppe till höger i **Hushåll → Utseende** sitter en liten knapp. Den visar versionen (*v2.0.0*) – eller **"2 saknas"** i gult om något i `mitt_hem` pekar på en entitet som inte finns.
+Uppe till höger i **System → Utseende** sitter en liten knapp. Den visar versionen (*v2.0.0*) – eller **"2 saknas"** i gult om något i `mitt_hem` pekar på en entitet som inte finns.
 
 Tryck på den så visas:
 - **Motorns version** och **varifrån den laddas** (`/local/aura/motor.js`).
@@ -929,6 +934,78 @@ Planen körs av en automation i Home Assistant, så den fungerar även när surf
 3. **Kontrollera raderna under `variables:`** i automationen: termostaten, Watercare-väljaren och lägenas exakta namn (`Standard` och `Energy Saving`). Namnen ser du under **Utvecklarverktyg → Tillstånd**, i attributet `options` på `select.…_watercare_mode`.
 
 Vill du ändra 2 timmar till 3: ändra `forvarm` **både** i automationen och under `_spa` i `mitt_hem`.
+
+### 9.6 Att handla (ICA)
+
+Handlakortet på Hushåll visar din inköpslista sorterad efter avdelning, med förpackningsbilder, snabbval (Mjölk, Bröd, Ägg …) och knappen **+** för att skriva in en vara. Det du lägger till hamnar direkt i ICA-appen och i **självscannern** i butiken, så hela familjen kan fylla på listan från surfplattan hemma.
+
+**1. Inköpslistan:** installera [ICA_Lists_HA](https://github.com/osterbergdesign/ICA_Lists_HA) av osterbergdesign.
+
+1. HACS → ⋮ → **Anpassade arkiv** → `https://github.com/osterbergdesign/ICA_Lists_HA`, typ *Integration* → ladda ner.
+2. Starta om Home Assistant.
+3. **Inställningar → Enheter och tjänster → Lägg till integration → ICA** och logga in med ditt ICA-konto.
+4. Skriv listans entitet i `mitt_hem`:
+
+```yaml
+_handla: todo.ica_att_handla
+```
+
+Lämnar du `_handla` tom visas *Kom ihåg* (`_att_gora`) som förut.
+
+**2. Veckans erbjudanden (valfritt):** integrationen `ica_erbjudanden` finns i repon.
+
+1. Kopiera mappen `custom_components/ica_erbjudanden` till `config/custom_components/`.
+2. Lägg till i **`configuration.yaml`** (alltså inte i dashboardens Raw-konfigurationsredigerare):
+
+```yaml
+sensor:
+  - platform: ica_erbjudanden
+    butik: "1003722"     # Maxi ICA Stormarknad Borås
+```
+
+3. Starta om Home Assistant. Efter ungefär en minut visar handlakortet *6 på erbjudande*, och knappen med lappen öppnar **Veckans erbjudanden**, där du lägger till en vara med ett tryck.
+
+**Så hittar du butikens nummer**, med ICA Maxi Borås som exempel:
+
+1. Gå till **handlaprivatkund.ica.se** och välj butik, till exempel *Maxi ICA Stormarknad Borås*.
+2. Öppna **Erbjudanden**.
+3. Adressen blir `handlaprivatkund.ica.se/stores/1003722/promotions`. Siffrorna efter `stores/` (**1003722**) är butikens nummer.
+
+**Flera butiker:** skriv en rad per lista, så får handlakortet en flik per butik. ICA-butikens namn hämtas själv; för andra kedjor skriver du `butik:`.
+
+```yaml
+_handla:
+  - lista: todo.ica_att_handla
+  - lista: todo.willys
+    butik: Willys Borås Knalleland
+  - lista: todo.coop_lista
+    butik: Coop Brämhult
+```
+
+**Förstora och butiksläget:** knappen med de fyra hörnen förstorar listan på surfplattan. I mobilen öppnar knappen med butiken **butiksläget**: stora rader som du bockar av medan du går runt i butiken.
+
+### 9.7 Skärmsläckaren
+
+Efter 3 minuter utan tryck visar väggplattan ett väderlandskap med huset, stor klocka, vädret och nästa buss. Landskapet följer dygnet och vädret, och i skymningen kliver rådjur, änder och en älg förbi. Tryck var som helst för att väcka.
+
+```yaml
+_vilo: 3          # minuter innan skärmsläckaren startar. false = av
+```
+
+Stäng gärna av surfplatte-appens egen skärmsläckare (till exempel i Fully Kiosk), så att de inte krockar.
+
+### 9.8 Prickarna i menyn
+
+En liten prick vid en sida i menyn visar att något har hänt där:
+
+| Färg | Sida | När |
+|---|---|---|
+| Grön | Energi | Elen är billig just nu, eller det är en av dygnets billigaste timmar |
+| Gul | Säkerhet | En dörr eller ett fönster står öppet |
+| Röd | Säkerhet, Väder, System | Larmet har gått, SMHI varnar, eller något viktigt under *Hälsa* |
+| Blå | Hushåll | En växt behöver vatten |
+
+Tryck på sidan, så ser du vad det gäller. Prickarna räknas ut av sig själv; du behöver inte ställa in något.
 
 ## 10. Bilder som väljs automatiskt
 
