@@ -6,8 +6,9 @@
 #  Gör så här:
 #   • När larmet slås av efter att ha varit på BORTA tänds lamporna nedan.
 #     (Inte efter Hemma- eller Natt-läge, då är ni ju redan hemma.)
-#   • Bara när det är mörkt ute – solen lägre än 5° över horisonten.
-#     Vill du att det tänds alltid, ta bort hela "conditions"-blocket.
+#   • Bara när det är mörkt – mätt med surfplattans ljussensor i vardagsrummet
+#     (under 20 lux; en ljus dag är 25–280 lux). Saknas sensorn används solen (under 3°).
+#     Vill du att det tänds alltid, ta bort villkoret "Mörkt".
 #   • Det spelar ingen roll hur larmet slås av: i Aura, på knappsatsen eller i appen.
 #
 #  Ändra lamporna under "lampor" om du vill ha med fler eller färre.
@@ -31,9 +32,13 @@ conditions:
     value_template: >
       {{ trigger.from_state.state == 'armed_away'
          or trigger.from_state.attributes.arm_mode == 'armed_away' }}
-  # Mörkt ute
-  - condition: template
-    value_template: "{{ state_attr('sun.sun', 'elevation') | float(0) < 5 }}"
+  # Mörkt: plattans ljussensor i vardagsrummet, annars solens höjd
+  - alias: Mörkt
+    condition: template
+    value_template: >
+      {% set lux = states('sensor.samsung_sm_x210_ambient_light') %}
+      {% if is_number(lux) %}{{ lux | float < 20 }}
+      {% else %}{{ state_attr('sun.sun', 'elevation') | float(0) < 3 }}{% endif %}
 actions:
   - action: light.turn_on
     target:

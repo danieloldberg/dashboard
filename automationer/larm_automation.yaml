@@ -1,5 +1,5 @@
 # ════════════════════════════════════════════════════════════════════════════
-#  LARM – ljud, notiser och kamerabilder (för Alarmo)          version 3
+#  LARM – ljud, notiser och kamerabilder (för Alarmo)          version 4
 #
 #  Byt ut hela din automation mot denna:
 #    öppna automationen → ⋮ → Redigera i YAML → markera allt → klistra in → Spara
@@ -53,6 +53,9 @@ variables:
   kameror:                                        # ← ÄNDRA vid behov
     - camera.vardagsrum
   volym: 0.4
+  # Aura hälsar "Välkommen hem, <namn>" på surfplattan och läser upp vad som hänt.
+  # Sätt false om du inte har Aura på en skärm – då säger högtalaren här "Välkommen hem!" i stället.
+  aura_valkomst: true                             # ← ÄNDRA vid behov
   volym_larm: 0.9
   sekunder: "{{ state_attr(larm, 'delay') | int(0) }}"
   vem: "{{ state_attr(larm, 'changed_by') or '' }}"
@@ -230,16 +233,19 @@ actions:
       # ── Larmet slås av ──
       - conditions: [{ condition: trigger, id: avlarmat }]
         sequence:
-          - action: media_player.volume_set
-            target: { entity_id: "{{ hogtalare }}" }
-            data: { volume_level: "{{ volym }}" }
-            continue_on_error: true
-          - action: tts.speak
-            target: { entity_id: "{{ rost }}" }
-            data:
-              media_player_entity_id: "{{ hogtalare }}"
-              message: "{{ 'Larmet är avstängt.' if trigger.from_state.state == 'triggered' else 'Välkommen hem! Larmet är avstängt.' }}"
-            continue_on_error: true
+          # Välkomsten med namn sköts av Aura – här sägs bara något efter ett larm, eller om Aura inte används
+          - if: "{{ trigger.from_state.state == 'triggered' or not aura_valkomst }}"
+            then:
+              - action: media_player.volume_set
+                target: { entity_id: "{{ hogtalare }}" }
+                data: { volume_level: "{{ volym }}" }
+                continue_on_error: true
+              - action: tts.speak
+                target: { entity_id: "{{ rost }}" }
+                data:
+                  media_player_entity_id: "{{ hogtalare }}"
+                  message: "{{ 'Larmet är avstängt.' if trigger.from_state.state == 'triggered' else 'Välkommen hem! Larmet är avstängt.' }}"
+                continue_on_error: true
           - repeat:
               for_each: "{{ telefoner }}"
               sequence:
