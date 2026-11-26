@@ -5,10 +5,31 @@
 Aura är en komplett dashboard för Home Assistant med ett modernt, animerat utseende i stil med en köpt app. Hela gränssnittet drivs av **en motor**, och ditt hem beskrivs i **ett enda inställningsblock** (`mitt_hem`).
 
 <p align="center">
-  <img src="skarmbilder/aura-startsida.webp" alt="Aura på surfplatta och iPhone – växlar mellan temana Ljus, Mörk och Noir" width="100%">
+  <img src="skarmbilder/aura-startsida.webp" alt="Aura på surfplatta och iPhone – växlar mellan temana Glas, Linne, Aurora, Ljus, Mörk och Noir" width="100%">
 </p>
 
 ---
+
+## 🆕 Senaste uppdateringen
+
+En större uppdatering med nya teman, smartare handling och massor av finjusteringar.
+
+- 🎨 **Sex teman:** nya **Glas**, **Linne** (ljust och salvia) och **Aurora** (norrsken bakom frostat glas), plus Ljus, Mörk och Noir. Byt per enhet under *System → Utseende*.
+- 🛒 **Handla med ICA:** inköpslistan från ICA-appen syns på surfplattan, sorterad efter avdelning med förpackningsbilder. Hela familjen kan lägga till varor, och samma lista finns i mobilen och i **självscannern i butiken**.
+- 🏷️ **Veckans erbjudanden:** se din ICA-butiks erbjudanden och lägg till dem med ett tryck. Varor på listan som är på erbjudande märks ut.
+- 🏬 **Flera butiker:** en rad per butik i inställningarna ger en flik per butik, till exempel ICA, Willys och Coop.
+- 🛍️ **Butiksläget i mobilen:** stora rader att bocka av medan du handlar.
+- 🦌 **Skärmsläckare:** efter några minuter visar väggplattan ett väderlandskap med stor klocka och nästa buss. Vid skymning kliver djuren fram.
+- 🔴 **Prickar i menyn:** en färgad prick visar var något har hänt, till exempel billig el (grön), en öppen dörr (gul), en SMHI-varning (röd) eller en växt som behöver vatten (blå).
+- ✨ **Finjusteringar:** menyn glider mjukare, *Hälsa* visar bara det som är viktigt, du kan larma direkt från Hem och mobilen startar snabbare.
+
+| Sex teman | Handla med ICA |
+|---|---|
+| ![Temana byts ett efter ett och tillbaka till Glas](skarmbilder/film-teman.webp) | ![Varor och veckans erbjudanden läggs till på surfplattan](skarmbilder/film-handla.webp) |
+
+| Prickarna i menyn | Skärmsläckaren |
+|---|---|
+| ![Menyn glider mellan sidorna och prickarna tänds](skarmbilder/film-meny.webp) | ![Väderlandskapet med klocka och djur](skarmbilder/film-skarmslackare.webp) |
 
 ## 🚀 Det här är nytt i 2.0
 
@@ -49,7 +70,8 @@ Aura är en komplett dashboard för Home Assistant med ett modernt, animerat uts
 ## ✨ Höjdpunkter
 
 - **Får plats på en surfplatta i liggande läge.** Ingen skrollning, och på mobilen staplas korten snyggt.
-- **Tre teman:** *Ljus* (kräm och brons), *Mörk* (marin och indigo) och *Noir* (svart och champagne). Temat kan bytas per enhet direkt i dashboarden.
+- **Sex teman:** *Glas* (din startbild suddig bakom frostade glaskort), *Aurora* (norrsken bakom frostat glas), *Linne* (ljust och salvia), *Ljus* (kräm och brons), *Mörk* (marin och indigo) och *Noir* (svart och champagne). Temat kan bytas per enhet direkt i dashboarden.
+- **Premiumkänsla:** markeringen glider mellan flikarna och i menyn som i nya iPhone, korten glider in när du byter sida och reglage och knappar har glans och djup.
 - **Ritade bilder** som tänds, lyser i lampans färg och rör sig. Du kan också använda egna bilder.
 - **Smarta förslag** som går att ignorera, till exempel om en dörr har stått öppen, om ingen är hemma men lampor är tända, om en växt behöver vatten, när elen är billig eller om SMHI varnar.
 - **Svenskt fokus:** Tibber och Nordpool, SMHI, Västtrafik, pollenprognos och norrsken.
@@ -66,17 +88,25 @@ Aura är en komplett dashboard för Home Assistant med ett modernt, animerat uts
 | **Energi** | Elpris per timme, billigaste tider, *Vad kostar det?* för dina maskiner, månadsprognos, förbrukning, solceller, hembatteri och elbil |
 | **Säkerhet** | Larm med egen knappsats, dörrar, fönster, lås, rörelse, larmgivare, kameror och händelser |
 | **Väder** | Himmelskort som följer vädret och dygnet, *Väderkoll* med SMHI-varningar, *Ute idag*, *Vädra eller inte*, prognos, sol och måne, natthimmel med norrsken och kompass |
-| **Hushåll** | Spabad (Gecko), kaffemaskin (Home Connect), robotdammsugare, växter, buss med röstpåminnelse, kalender, att göra, server, tema och batterier |
+| **Hushåll** | Att handla (ICA, med erbjudanden och flera butiker), spabad (Gecko), kaffemaskin (Home Connect), robotdammsugare, växter, buss med röstpåminnelse, kalender, att göra, server, tema och batterier |
 
 **God natt-knappen** finns på alla sidor: längst ner i menyn på surfplattan och uppe till höger på mobilen.
 
 ## 📸 Skärmbilder
 
-**Tre teman – samma hem**
+**Sex teman – samma hem**
+
+| Glas | Linne | Aurora |
+|---|---|---|
+| ![Hem – Glas](skarmbilder/hem-glas.png) | ![Hem – Linne](skarmbilder/hem-linne.png) | ![Hem – Aurora](skarmbilder/hem-aurora.png) |
 
 | Ljus | Mörk | Noir |
 |---|---|---|
 | ![Hem – ljust tema](skarmbilder/hem-ljus.png) | ![Hem – mörkt tema](skarmbilder/hem-mork.png) | ![Hem – Noir](skarmbilder/hem-noir.png) |
+
+**Att handla**
+
+![Hushåll med ICA-listan, erbjudanden och snabbval](skarmbilder/handla.png)
 
 **Sidorna**
 
@@ -122,7 +152,7 @@ Allt är ritat i koden, så du behöver inga bildfiler. Bilderna tänds, rör si
 | Krävs | Valfritt |
 |---|---|
 | [button-card](https://github.com/custom-cards/button-card) (HACS) | [kiosk-mode](https://github.com/NemesisRE/kiosk-mode) – döljer Home Assistants menyrad |
-| Home Assistant 2024.10 eller senare | Music Assistant, Alarmo, Tibber / Tibber Prices / Nordpool, SMHI, Västtrafik, Pollenprognos, System Monitor, Home Connect, Gecko, bubble-card |
+| Home Assistant 2024.10 eller senare | [ICA_Lists_HA](https://github.com/osterbergdesign/ICA_Lists_HA), ICA erbjudanden (finns i [`custom_components/`](custom_components/ica_erbjudanden)), Music Assistant, Alarmo, Tibber / Tibber Prices / Nordpool, SMHI, Västtrafik, Pollenprognos, System Monitor, Home Connect, Gecko |
 
 Allt valfritt döljs automatiskt om det saknas. Har du till exempel inget larm syns ingen säkerhetssida.
 
@@ -140,7 +170,58 @@ Allt valfritt döljs automatiskt om det saknas. Har du till exempel inget larm s
 1. Byt ut `config/www/aura/motor.js` mot den nya filen.
 2. Ladda om sidan.
 
-Klart. Dina inställningar rör du inte. Vilken version du kör ser du under **Hushåll → Utseende**.
+Klart. Dina inställningar rör du inte. Vilken version du kör ser du under **System → Utseende**.
+
+**Vill du ha det nya?** Temana, skärmsläckaren och prickarna i menyn kommer med motorn direkt. För att få handlakortet lägger du till raden `_handla:` i `mitt_hem` (se nedan). Skärmsläckaren startar efter 3 minuter; ändra det med `_vilo: 5`, eller stäng av den med `_vilo: false`.
+
+## 🛒 Handla med ICA
+
+Listan du skriver i ICA-appen visas på surfplattan, och det du lägger till hemma hamnar direkt i appen och i **självscannern** när du handlar i butiken.
+
+**1. Inköpslistan** – installera [ICA_Lists_HA](https://github.com/osterbergdesign/ICA_Lists_HA) av osterbergdesign:
+
+1. HACS → ⋮ → **Anpassade arkiv** → klistra in `https://github.com/osterbergdesign/ICA_Lists_HA`, välj *Integration* och ladda ner.
+2. Starta om Home Assistant.
+3. **Inställningar → Enheter och tjänster → Lägg till integration → ICA**, och logga in med ditt ICA-konto.
+4. Listorna dyker upp som `todo.…`. Skriv in den i `mitt_hem`:
+
+```yaml
+_handla: todo.ica_att_handla
+```
+
+**2. Veckans erbjudanden** (valfritt) – integrationen `ica_erbjudanden` i den här repon:
+
+1. Kopiera [`custom_components/ica_erbjudanden`](custom_components/ica_erbjudanden) till `config/custom_components/` i Home Assistant.
+2. Ta reda på butikens nummer (se nedan) och lägg till i `configuration.yaml`:
+
+```yaml
+sensor:
+  - platform: ica_erbjudanden
+    butik: "1003722"     # Maxi ICA Stormarknad Borås
+```
+
+3. Starta om Home Assistant. Efter ungefär en minut syns erbjudandena i handlakortet.
+
+**Så hittar du butikens nummer** – exempel med ICA Maxi Borås:
+
+1. Gå till [handlaprivatkund.ica.se](https://handlaprivatkund.ica.se) och välj din butik, till exempel *Maxi ICA Stormarknad Borås*.
+2. Öppna **Erbjudanden**.
+3. Läs av siffrorna i adressfältet: `handlaprivatkund.ica.se/stores/`**`1003722`**`/promotions`. Det är butikens nummer.
+
+**Flera butiker** – en rad per lista ger en flik per butik:
+
+```yaml
+_handla:
+  - lista: todo.ica_att_handla
+  - lista: todo.willys
+    butik: Willys Borås Knalleland
+  - lista: todo.coop_lista
+    butik: Coop Brämhult
+```
+
+| Butiker med flikar | Butiksläget i mobilen |
+|---|---|
+| ![En rad per butik i inställningarna ger en flik per butik](skarmbilder/film-butiker.webp) | <img src="skarmbilder/film-butikslage.webp" alt="Bocka av varorna medan du handlar" width="260"> |
 
 ## ⚙️ Inställningar
 
@@ -149,7 +230,7 @@ Allt du ändrar finns i `button_card_templates → mitt_hem → variables`. Ett 
 ```yaml
 _hem_namn: Mitt hem
 _plats: Göteborg
-_tema: noir                       # ljus, mork eller noir
+_tema: glas                       # glas, aurora, linne, ljus, mork eller noir
 _bakgrundsbild: oversikt.jpg      # i config/www/aura/bilder/
 
 _rum:
@@ -176,10 +257,12 @@ Med `_rum: []` hämtas rummen och lamporna automatiskt från dina områden i Hom
 
 | Katalog | Innehåll |
 |---|---|
-| [`dashboard/`](dashboard) | `aura_dashboard.yaml` – dashboarden och alla inställningar |
+| [`dashboard/`](dashboard) | `aura_dashboard.yaml` – dashboarden och alla inställningar. `dammsugare_popup.yaml` – valfri pop-up för Dreame och Mova |
 | [`www/aura/`](www/aura) | `motor.js` och `bilder/` – kopieras till `config/www/aura/` i Home Assistant |
+| [`custom_components/`](custom_components) | `ica_erbjudanden` – veckans erbjudanden från din ICA-butik, kopieras till `config/custom_components/` |
 | [`automationer/`](automationer) | Automationer att klistra in i Home Assistant |
 | [`skript/`](skript) | Skript att klistra in i Home Assistant |
+| [`scener/`](scener) | Scener att klistra in i Home Assistant, med dina egna lampor |
 | [`instruktionsbok/`](instruktionsbok) | Den fullständiga guiden |
 | [`skarmbilder/`](skarmbilder) | Bilderna och filmerna i den här filen |
 | [`skisser/`](skisser) | Klickbara skisser av kort och knappar |
@@ -194,6 +277,8 @@ Allt här är valfritt. De läggs in under **Inställningar → Automationer och
 | [`givare_automation.yaml`](automationer/givare_automation.yaml) | Vattenläcka, brand och gas: rösten varnar tills givaren tystnar, kritiska notiser och huvudkranen stängs automatiskt. |
 | [`valkommen_automation.yaml`](automationer/valkommen_automation.yaml) | **Välkommen hem**: tänder vardagsrum och hall när borta-larmet slås av och det är mörkt ute. |
 | [`spa_automation.yaml`](automationer/spa_automation.yaml) | **Planera bad**: spabadet hålls på lägsta temperatur (35°), börjar värma 2 timmar före badtiden och går tillbaka till 35° efteråt. Kan upprepas varje vecka. |
+| [`rost_ica_lista.yaml`](automationer/rost_ica_lista.yaml) | **Röst till ICA-listan**: säg *"Alexa, lägg till mjölk och ägg"* så hamnar varorna på ICA-listan. |
+| [`god_morgon.yaml`](automationer/god_morgon.yaml) | **God morgon**: säg *"Alexa, god morgon"* så tänds köket om det är mörkt, kaffemaskinen startar och du får vädret och dagens nyheter uppläst. |
 | [`godnatt_script.yaml`](skript/godnatt_script.yaml) | **God natt-knappen**: Home Assistant räknar ner, så att det släcks även om surfplattan somnar. Utan skriptet räknar skärmen ner själv. |
 | [`borta_slack_script.yaml`](skript/borta_slack_script.yaml) | **Släck och larma**: lamporna tonas ner och släcks när borta-larmet är på. |
 | [`party_script.yaml`](skript/party_script.yaml) | Skriptet bakom **Partyläge**. Färglamporna byter färg i vald takt, med färger från **skivomslaget** på låten som spelas. |
@@ -216,6 +301,14 @@ Alla är valfria och går att stänga av:
 
 Inga personuppgifter skickas. Radarn hämtar kartbitar för området runt hemmet, inte en exakt adress.
 
+## ⚠️ Innan du delar din egen konfiguration
+
+`aura_dashboard.yaml` innehåller dina egna inställningar. Byt ut sådant du inte vill visa innan du laddar upp filen, till exempel:
+
+- `_hem_namn`, `_plats` och adresser (Tibber-prefixet kan innehålla gatuadressen)
+- `_bakgrundsbild` och bildsökvägar
+- namn på personer, telefoner (`notify.mobile_app_…`) och kameror i `larm_automation.yaml`
+
 ## 📝 Licens
 
 [MIT](LICENSE). Använd, ändra och dela fritt.
@@ -223,3 +316,5 @@ Inga personuppgifter skickas. Radarn hämtar kartbitar för området runt hemmet
 ## 🙏 Tack
 
 Bygger på [button-card](https://github.com/custom-cards/button-card) av RomRider och ikonerna från [Material Design Icons](https://pictogrammers.com/library/mdi/).
+
+ICA-listorna kommer från [ICA_Lists_HA](https://github.com/osterbergdesign/ICA_Lists_HA) av **osterbergdesign**. Tack!
