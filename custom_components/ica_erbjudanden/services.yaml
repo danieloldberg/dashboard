@@ -1,0 +1,15 @@
+lista:
+  fields:
+    butik:
+      example: "1003722"
+      selector: { text: {} }
+    sok:
+      example: kaffe
+      selector: { text: {} }
+    kategori:
+      example: Mejeri & Ost
+      selector: { text: {} }
+    max:
+      example: 50
+      selector: { number: { min: 1, max: 2000 } }
+uppdatera:

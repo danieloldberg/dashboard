@@ -1,0 +1,10 @@
+{
+  "domain": "ica_erbjudanden",
+  "name": "ICA erbjudanden (Aura)",
+  "version": "1.0.0",
+  "documentation": "https://github.com/sundqvist80/aura-2",
+  "codeowners": [],
+  "dependencies": [],
+  "requirements": [],
+  "iot_class": "cloud_polling"
+}
