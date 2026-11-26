@@ -2,7 +2,7 @@
    AURA 2 · motorn bakom dashboarden
    Du behöver inte ändra något här – alla inställningar görs i "mitt_hem".
    ═══════════════════════════════════════════════════════════════════════════ */
-const VER = "2.0.2";
+const VER = "3.19.0";
 if (!window.Aura || window.Aura.v !== VER) {
   const gammal = window.Aura;
   if (gammal && gammal.timer) clearInterval(gammal.timer);
@@ -102,7 +102,9 @@ if (!window.Aura || window.Aura.v !== VER) {
       return { namn: omr[a] ? omr[a].name : 'Övrigt', ikon: (omr[a] && omr[a].icon) || 'mdi:home-outline', temp: sok('temperature'), fukt: sok('humidity'), bild: (omr[a] && omr[a].picture) || '', lampor: per[a] };
     });
   };
-  A.temaKlass = (t) => t === 'noir' ? 'mork noir' : t;
+  A.temaKlass = (t) => t === 'noir' ? 'mork noir' : t === 'glas' ? 'mork noir glas' : t === 'aurora' ? 'mork noir glas aurora' : t === 'linne' ? 'ljus linne' : t;
+  // Ljusa utseenden (fönster och popuper följer dem)
+  A.arLjus = (t) => !t || t === 'ljus' || t === 'linne';
   // ── Servern (System Monitor): hittas automatiskt via integrationen, eller anges i _server ──
   A.serverHitta = (h, v) => {
     if (v._server === false || v._server === 'av') return null;
@@ -153,7 +155,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     }
     const t0 = String(v._tema || 'ljus').toLowerCase();
     // Temat kan bytas per enhet under Hushåll – valet sparas i den här enheten
-    const tema = ['ljus', 'mork', 'noir'].includes(A.temaVal) ? A.temaVal : t0.startsWith('n') ? 'noir' : t0.startsWith('m') ? 'mork' : 'ljus';
+    const tema = ['ljus', 'mork', 'noir', 'glas', 'linne', 'aurora'].includes(A.temaVal) ? A.temaVal : t0.startsWith('a') ? 'aurora' : t0.startsWith('li') ? 'linne' : t0.startsWith('g') ? 'glas' : t0.startsWith('n') ? 'noir' : t0.startsWith('m') ? 'mork' : 'ljus';
     return {
       tema, namn: v._hem_namn || 'Hemma', plats: v._plats || '', accent: v._accent || '', bild: A.bildUrl(v._bakgrundsbild),
       rum, scener, effekter, effektVal: v._ljuseffekt || '', effektScript: v._ljuseffekt_script || '',
@@ -189,7 +191,7 @@ if (!window.Aura || window.Aura.v !== VER) {
       partyScript: v._party_script || '', partyLampor: lista(v._party_lampor),
       server: A.serverHitta(h, v),
       buss: v._buss || '', bussNamn: v._buss_namn || '', bussLinje: v._buss_linje != null ? String(v._buss_linje) : '',
-      bussForv: parseFloat(v._buss_forvarning) || 10, bussFonster: parseFloat(v._buss_fonster) || 30, tts: v._tts || '', ttsHog: v._tts_hogtalare || '',
+      bussForv: parseFloat(v._buss_forvarning) || 10, bussFonster: parseFloat(v._buss_fonster) || 30, tts: v._tts || '', ttsHog: v._tts_hogtalare || '', valkomst: v._valkomst !== false, halsaIgn: Array.isArray(v._halsa_ignorera) ? v._halsa_ignorera : v._halsa_ignorera ? [v._halsa_ignorera] : [], vilo: v._vilo === false || v._vilo === 0 ? 0 : (parseFloat(v._vilo) || 3), valkomstRost: v._valkomst_rost !== false,
       morgonFran: klockMin(v._morgon_fran, 270), morgonTill: klockMin(v._morgon_till, 600), morgonLampor: lista(v._morgon_lampor), morgonKaffe: v._morgon_kaffe !== false,
       forslagAv: lista(v._forslag_av).map(x => String(x).toLowerCase()), kaffeTimmar: parseFloat(v._kaffe_timmar) || 2, battVarn: parseFloat(v._batteri_varning) || 15,
       kvallKl: parseFloat(v._kvall_kl) || 22, kvallMin: parseFloat(v._kvall_minuter) || 5, kvallDagar: String(v._kvall_dagar || 'vardag').toLowerCase(),
@@ -199,11 +201,14 @@ if (!window.Aura || window.Aura.v !== VER) {
       radar: v._radar === true, norrsken: v._norrsken !== false,
       smhi: v._smhi_prefix || '', varning: v._smhi_varning || '', varningAktiv: v._smhi_varning_aktiv || '', mane: v._mane || '',
       vader: v._vader || '', pollen: v._pollen_prefix || '', pollenPlats: v._pollen_plats || v._plats || '',
-      inne: v._temp_inne || '', fuktInne: v._fukt_inne || '', attGora: v._att_gora || '', kalendrar: lista(v._kalendrar),
-      // En eller flera robotdammsugare: entitet, eller { entity, namn, batteri }
-      dammar: lista(v._dammsugare).map((x, i) => {
-        const d = typeof x === 'string' ? { e: x } : { e: x.entity || x.e, namn: x.namn, batteri: x.batteri, popup: x.popup };
+      inne: v._temp_inne || '', fuktInne: v._fukt_inne || '', attGora: v._att_gora || '', handla: A.hlListor(v._handla).length ? A.hlListor(v._handla)[0].e : '', handlaListor: A.hlListor(v._handla), kalendrar: lista(v._kalendrar),
+      // En eller flera robotdammsugare: entitet, eller { entity, namn, batteri, karta }. Tomt = alla vacuum.* hittas själv, false = inga
+      dammar: (v._dammsugare === false ? [] : lista(v._dammsugare).length ? lista(v._dammsugare) : Object.keys(h.states).filter(id => id.startsWith('vacuum.'))).map((x, i) => {
+        const d = typeof x === 'string' ? { e: x } : { e: x.entity || x.e, namn: x.namn, batteri: x.batteri, popup: x.popup, karta: x.karta };
         if (i === 0) { d.namn = d.namn || v._dammsugare_namn || ''; d.batteri = d.batteri || v._dammsugare_batteri || ''; }
+        // Batteri och karta hittas på robotens namn, så att det fungerar med alla märken
+        const stam = String(d.e || '').split('.')[1] || '', hitta = (re, dom) => stam && Object.keys(h.states).find(id => dom.includes(id.split('.')[0]) && id.split('.')[1].startsWith(stam) && re.test(id.split('.')[1]));
+        d.batteri = d.batteri || hitta(/batter/, ['sensor']) || ''; d.karta = d.karta || hitta(/map|karta/, ['camera', 'image']) || '';
         return d;
       }).filter(d => d.e),
       kaffe: v._kaffe || '', kaffeModell: v._kaffe_modell || '',
@@ -235,8 +240,39 @@ if (!window.Aura || window.Aura.v !== VER) {
     ['energi', 'Energi', 'mdi:lightning-bolt-outline', 'Energi'],
     ['sakerhet', 'Säkerhet', 'mdi:shield-home-outline', 'Säkerhet'],
     ['vader', 'Väder', 'mdi:weather-partly-cloudy', 'Väder'],
-    ['hushall', 'Hushåll', 'mdi:silverware-fork-knife', 'Hushållet']
+    ['hushall', 'Hushåll', 'mdi:silverware-fork-knife', 'Hushållet'],
+    ['system', 'System', 'mdi:tune-variant', 'System']
   ];
+  // f = ytan som fylls svagt när sidan är vald, l = linjerna
+  const NAVIK = {
+    hem: { f: 'M4.5 10.6 12 4.5l7.5 6.1V19a1.6 1.6 0 0 1-1.6 1.6H14.6v-5.2H9.4v5.2H6.1A1.6 1.6 0 0 1 4.5 19z', l: 'M3.2 11.6 12 4.4l8.8 7.2M4.5 10.6V19a1.6 1.6 0 0 0 1.6 1.6h3.3v-5.2h5.2v5.2h3.3a1.6 1.6 0 0 0 1.6-1.6v-8.4' },
+    ljus: { f: 'M12 3.2a6.2 6.2 0 0 0-3.7 11.2c.6.5 1 1.2 1 2v.3h5.4v-.3c0-.8.4-1.5 1-2A6.2 6.2 0 0 0 12 3.2z', l: 'M12 3.2a6.2 6.2 0 0 0-3.7 11.2c.6.5 1 1.2 1 2v.3h5.4v-.3c0-.8.4-1.5 1-2A6.2 6.2 0 0 0 12 3.2zM9.6 19.5h4.8M10.6 22h2.8' },
+    portar: { f: 'M6 5h12v15H6z', l: 'M3.5 4.5h17M6.2 4.5v15.8M17.8 4.5v15.8M6.2 4.5c.3 6.5 1.8 11.2 4.6 15.8M17.8 4.5c-.3 6.5-1.8 11.2-4.6 15.8M5 20.3h3.6M15.4 20.3H19' },
+    varme: { f: 'M10 14.6V5.4a2 2 0 1 1 4 0v9.2a4.1 4.1 0 1 1-4 0z', l: 'M10 14.6V5.4a2 2 0 1 1 4 0v9.2a4.1 4.1 0 1 1-4 0zM12 10.2v7.6M16.8 6.5h2M16.8 9.5h1.6' },
+    media: { f: 'M7 16a2.6 2.6 0 1 0 0 5.2A2.6 2.6 0 0 0 7 16zM17 14a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2z', l: 'M9.6 18.6V6.3l10-2.2v12.5M9.6 9.6l10-2.2M7 16a2.6 2.6 0 1 0 0 5.2A2.6 2.6 0 0 0 7 16zM17 14a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2z' },
+    energi: { f: 'M13.2 2.8 5 13.6h6.2l-1.4 7.6 8.2-10.8h-6.2z', l: 'M13.2 2.8 5 13.6h6.2l-1.4 7.6 8.2-10.8h-6.2z' },
+    sakerhet: { f: 'M12 3.2 19 6v5.6c0 4.4-2.9 7.9-7 9.4-4.1-1.5-7-5-7-9.4V6z', l: 'M12 3.2 19 6v5.6c0 4.4-2.9 7.9-7 9.4-4.1-1.5-7-5-7-9.4V6zM9.2 12.1l2 2 3.8-3.9' },
+    vader: { f: 'M7.4 19.6h9.8a3.9 3.9 0 0 0 .5-7.8 5 5 0 0 0-9.7 1.1 3.4 3.4 0 0 0-.6 6.7z', l: 'M7.4 19.6h9.8a3.9 3.9 0 0 0 .5-7.8 5 5 0 0 0-9.7 1.1 3.4 3.4 0 0 0-.6 6.7zM8.6 3.4v1.2M3.9 5.4l.9.9M2.6 9.8h1.2M5.9 10.4A3.3 3.3 0 0 1 11 6.6' },
+    hushall: { f: 'M5 9.4h11v4.8a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z', l: 'M5 9.4h11v4.8a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 11.2h1.4a2.5 2.5 0 0 1 0 5H15.3M8.2 3.4c0 1.1.9 1.1.9 2.1s-.9 1.1-.9 2.1M12 3.4c0 1.1.9 1.1.9 2.1s-.9 1.1-.9 2.1M4 21.4h13' },
+  };
+  NAVIK.system = { f: 'M15 4.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8zM9 14.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z',
+    l: 'M3.8 7h8.8M17.4 7h2.8M3.8 17h2.8M11.4 17h8.8M15 4.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8zM9 14.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z' };
+  A.navIkon = (id, ikon) => { const x = NAVIK[id]; if (!x) return ik(ikon, 22);
+    return `<svg class="nik" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="nik-f" d="${x.f}" stroke="none" fill="currentColor"/><path d="${x.l}"/></svg>`; };
+  // Handlalistor: "todo.x" eller [{ lista: todo.x, butik: 'Willys Borås', kedja: 'willys' }, …]. Kedjan gissas från butik/entitet om den saknas
+  const KEDJOR = { ica: ['ICA', '#E3000B', '#fff'], willys: ['Willys', '#E2001A', '#FFD200'], coop: ['Coop', '#00A142', '#fff'], lidl: ['Lidl', '#0050AA', '#FFF000'],
+    hemkop: ['Hemköp', '#E4002B', '#fff'], citygross: ['City Gross', '#00703C', '#fff'], netto: ['Netto', '#FFDD00', '#1A1A1A'], mathem: ['Mathem', '#1E5B3A', '#fff'] };
+  const kedjaAv = (t) => { const x = String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s_.-]+/g, '');
+    return Object.keys(KEDJOR).find(n => x.includes(n)) || ''; };
+  A.hlListor = (v) => (Array.isArray(v) ? v : v ? [v] : []).map(x => typeof x === 'string' ? { e: x } : { e: x.lista || x.entity || x.todo || '', butik: x.butik || x.namn || '', kedja: x.kedja || '', erbj: x.erbjudanden || '' })
+    .filter(x => x.e).map(x => ({ ...x, kedja: (x.kedja || kedjaAv(x.butik) || kedjaAv(x.e) || (Array.isArray(v) ? '' : 'ica')).toLowerCase() }));
+  A.hlVal = (() => { try { return +localStorage.getItem('aura.hlval') || 0; } catch (e) { return 0; } })();
+  A.hlAkt = (k) => (k.handlaListor || [])[A.hlVal] || (k.handlaListor || [])[0] || { e: k.handla || '', kedja: 'ica' };
+  A.hlId = (k) => A.hlAkt(k).e;
+  // Butikens namn: från inställningen, annars från ICA-erbjudandena (ICA), annars kedjans namn
+  A.hlButik = (x) => x.butik || (x.kedja === 'ica' && A.erbj.d && A.erbj.d.butik) || ((A.erbjKallor(A.k).find(q => q.kedja === x.kedja) || {}).butik) || (KEDJOR[x.kedja] || [''])[0] || '';
+  A.kedjaAv = kedjaAv; A.KEDJOR = KEDJOR;
+  A.hlKedja = (x, stor) => { const c = KEDJOR[x.kedja]; return c ? `<span class="hl-kedja ${stor ? 'stor' : ''}" style="--kb:${c[1]};--kt:${c[2]}">${c[0]}</span>` : `<span class="hl-kedja tom">${ik('mdi:storefront-outline', 13)}</span>`; };
   A.sidor = (k) => A.SIDOR.filter(([id]) => (id !== 'portar' || k.portar.length) && (id !== 'varme' || k.varme.length) &&
     (id !== 'energi' || k.el || A.harSolBatt(k) || k.elbil) && (id !== 'sakerhet' || k.larm || k.kameror.length || k.dorrar.length) && (id !== 'vader' || k.vader))
     // Bara garage → sidan heter Garage
@@ -378,6 +414,9 @@ if (!window.Aura || window.Aura.v !== VER) {
     else if (typ === 'uttag') g = `<rect x="22" y="22" width="76" height="76" rx="20" fill="#F7F5F1" filter="url(#a-skugga)"/>
       <circle cx="60" cy="60" r="24" fill="#EAE6DF"/><circle cx="51" cy="60" r="4" fill="#5A5650"/><circle cx="69" cy="60" r="4" fill="#5A5650"/>
       <circle cx="82" cy="34" r="4" fill="${on ? '#4ADE80' : '#C9C3BA'}" ${on ? 'class="r-led"' : ''}/>`;
+    else if (typ === 'robot' && extra.hh) g = A.robotScen(extra);
+    else if (typ === 'kaffe' && extra.hh) g = A.kaffeScen(extra, on);
+    else if (typ === 'vaxt' && extra.hh) g = A.vaxtScen(extra);
     else if (typ === 'robot') g = `<ellipse cx="60" cy="104" rx="42" ry="6" fill="rgba(0,0,0,.18)" filter="url(#a-blur)"/>
       <g class="${on ? 'r-snurr' : ''}"><circle cx="60" cy="60" r="44" fill="url(#a-robot)"/>
       <circle cx="60" cy="60" r="36" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="1.5"/>
@@ -404,6 +443,57 @@ if (!window.Aura || window.Aura.v !== VER) {
     return `<svg class="produkt" viewBox="0 0 120 120" aria-hidden="true">${g}</svg>`;
   };
 
+
+  // ═════════════ Levande hushåll: robotdammsugaren, kaffemaskinen och växterna ═════════════
+  // Robotdammsugaren: kör ett städmönster, åker hem till laddstationen, laddar med en blixt, skakar vid fel
+  A.robotScen = (x) => {
+    const st = x.lage || '', batt = x.batt, full = batt != null && batt >= 99;
+    const led = st === 'cleaning' ? 'var(--acc)' : st === 'returning' ? 'var(--info)' : st === 'error' ? 'var(--fel)' : st === 'docked' ? (full ? 'var(--ok)' : 'var(--varn)') : '#6B7280';
+    const smulor = st === 'cleaning' ? [[22, 30], [40, 96], [62, 26], [72, 60], [20, 88], [70, 94], [48, 56], [24, 60]].map(([cx, cy], i) =>
+      `<circle class="rb-smula" style="animation-delay:${(-i * 2).toFixed(1)}s" cx="${cx}" cy="${cy}" r="${i % 3 ? 1.1 : 1.5}" fill="${i % 2 ? '#B79B7A' : '#8E7A63'}"/>`).join('') : '';
+    const kropp = `<ellipse cy="21" rx="20" ry="4" fill="rgba(0,0,0,.28)" filter="url(#a-blur)"/><circle r="22" fill="url(#a-robot)"/><circle r="18" fill="none" stroke="rgba(255,255,255,.08)"/>
+      <circle cy="-11" r="6" fill="#2E3138" stroke="rgba(255,255,255,.14)" stroke-width=".8"/><circle cy="-11" r="2.6" fill="#15161A"/><rect x="-8" y="6" width="16" height="2.6" rx="1.3" fill="rgba(255,255,255,.1)"/>
+      <circle class="rb-led ${['cleaning', 'error', 'returning'].includes(st) || (st === 'docked' && !full) ? 'blink' : ''}" cy="14" r="1.9" fill="${led}"/>
+      ${st === 'cleaning' ? `<g transform="translate(-16 -15)"><g class="rb-borste"><path d="M0 0l-6.5-3M0 0l4.5-5.5M0 0l2 6.5" stroke="#A9AFB8" stroke-width="1.1" stroke-linecap="round"/></g></g>` : ''}`;
+    const stn = `<rect x="98" y="32" width="19" height="58" rx="7" fill="url(#a-mork)"/><rect x="101.5" y="39" width="12" height="2.8" rx="1.4" fill="${st === 'docked' ? led : '#3A3D44'}"/>
+      <ellipse cx="107.5" cy="106" rx="13" ry="3" fill="rgba(0,0,0,.18)" filter="url(#a-blur)"/>`;
+    const extra2 = st === 'docked' && !full ? `<path class="rb-blixt" d="M66 4l-6 10h5l-2.5 8 7.5-11h-5l2.5-7z" fill="var(--varn)"/>`
+      : st === 'error' ? `<g class="rb-fel"><circle cx="78" cy="22" r="8" fill="var(--fel)"/><rect x="77" y="17" width="2" height="6.6" rx="1" fill="#fff"/><circle cx="78" cy="26.4" r="1.1" fill="#fff"/></g>`
+      : st === 'returning' ? `<path class="rb-pil" d="M88 56l6 5-6 5" fill="none" stroke="var(--info)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : '';
+    return `<ellipse cx="56" cy="108" rx="54" ry="5" fill="rgba(0,0,0,.1)" filter="url(#a-blur)"/>${stn}${smulor}<g class="rb rb-${st || 'idle'}"><g transform="scale(1.4)">${kropp}</g></g>${extra2}`;
+  };
+  // Kaffemaskinen: brummar och fyller koppen när den brygger, en ångande full kopp när den är klar, varm kopplampa när den är på
+  A.kaffeScen = (x, on) => {
+    const l = x.lage || '', br = l === 'run' || l === 'delayedstart', klar = l === 'finished';
+    const kopp = 'M48 76h24v14a8 8 0 0 1-8 8h-8a8 8 0 0 1-8-8z';
+    return `<ellipse cx="60" cy="110" rx="40" ry="5" fill="rgba(0,0,0,.2)" filter="url(#a-blur)"/>
+      <defs><clipPath id="a-kopp"><path d="${kopp}"/></clipPath></defs>
+      <g class="${br ? 'kf-brum' : ''}"><rect x="22" y="10" width="76" height="98" rx="12" fill="url(#a-mork)"/><rect x="30" y="18" width="60" height="22" rx="6" fill="#0B0C0F"/>
+        <rect x="36" y="25" width="22" height="3" rx="1.5" fill="#3A3D44"/>${on ? `<rect class="${br ? 'kf-prog' : klar ? '' : 'kf-andas'}" x="36" y="25" width="22" height="3" rx="1.5" fill="var(--acc)"/>` : ''}
+        <circle cx="78" cy="29" r="4" fill="url(#a-metall)"/>${on ? `<circle class="kf-lampa" cx="78" cy="29" r="1.4" fill="var(--acc)"/>` : ''}
+        <rect x="48" y="44" width="24" height="10" rx="3" fill="url(#a-metall)"/></g>
+      ${on ? `<ellipse class="kf-ljus" cx="60" cy="96" rx="20" ry="9" fill="rgb(255,196,130)" opacity=".28" filter="url(#a-blur)"/>` : ''}
+      <path d="${kopp}" fill="#F4F1EC"/><path d="M72 80h4a5 5 0 0 1 0 10h-4" fill="none" stroke="#F4F1EC" stroke-width="3"/>
+      ${br || klar ? `<g clip-path="url(#a-kopp)"><rect class="${br ? 'kf-fyll' : ''}" x="46" y="79" width="28" height="22" fill="#6B4423"/><rect class="${br ? 'kf-fyll' : ''}" x="46" y="79" width="28" height="2.2" fill="#C89B6A" opacity=".9"/></g>` : ''}
+      <rect x="30" y="100" width="60" height="4" rx="2" fill="url(#a-metall)"/>
+      ${br ? `<line class="r-strale" x1="60" y1="54" x2="60" y2="78" stroke="#6B4423" stroke-width="2"/><circle class="kf-droppe" cx="60" cy="56" r="1.3" fill="#6B4423"/>` : ''}
+      ${br || klar ? `<g class="r-anga" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".8"><path d="M54 72c-3-4 3-6 0-10"/><path d="M60 72c-3-4 3-6 0-10"/><path d="M66 72c-3-4 3-6 0-10"/></g>` : ''}`;
+  };
+  // Växten: bladen gungar i brisen. Törstig: bladen hänger och gulnar, jorden är torr och en vattenkanna vattnar
+  A.vaxtScen = (x) => {
+    const torr = (x.torst || 0) > 0;
+    const blad = (cl, d, op) => `<g class="vx-b ${cl}"><path d="${d}" fill="url(#${torr ? 'a-blad-torr' : 'a-blad'})" ${op ? `opacity="${op}"` : ''}/></g>`;
+    return `<defs><linearGradient id="a-blad-torr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C4C27C"/><stop offset="1" stop-color="#7F874B"/></linearGradient></defs>
+      <ellipse cx="60" cy="110" rx="30" ry="5" fill="rgba(0,0,0,.18)" filter="url(#a-blur)"/>
+      <g class="vx-planta ${torr ? 'torr' : ''}">${blad('b1', 'M60 72C40 70 22 52 26 30c18 2 32 18 34 42z')}${blad('b2', 'M60 72c20-2 38-20 34-42-18 2-32 18-34 42z')}${blad('b3', 'M60 74C56 50 60 24 72 10c8 20 2 46-12 64z', '.9')}</g>
+      <path d="M38 72h44l-6 36H44z" fill="url(#a-kruka)"/><rect x="36" y="68" width="48" height="8" rx="3" fill="#E4D9CB"/>
+      <ellipse class="${torr ? 'vx-jord-torr' : ''}" cx="60" cy="70" rx="20" ry="2.6" fill="${torr ? '#B5966F' : '#4A3426'}"/>
+      ${torr ? `<g class="vx-kanna"><path d="M92 14h16a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H92a3 3 0 0 1-3-3V17a3 3 0 0 1 3-3z" fill="#6E9BC7"/><path d="M111 18c6 0 6 10 0 10" fill="none" stroke="#5A86B2" stroke-width="2.2"/>
+          <path d="M89 20L74 10" stroke="#5A86B2" stroke-width="3" stroke-linecap="round"/><rect x="70" y="7" width="7" height="4" rx="1.5" fill="#5A86B2" transform="rotate(-34 73 9)"/>
+          <rect x="93" y="17" width="14" height="2" rx="1" fill="rgba(255,255,255,.35)"/></g>
+        ${[0, 1, 2].map(i => `<path class="vx-droppe" style="animation-delay:${(i * .28).toFixed(2)}s" d="M70 18c-1.6 2.4-2.4 3.8-2.4 4.8a2.4 2.4 0 0 0 4.8 0c0-1-.8-2.4-2.4-4.8z" fill="#7FB8EE"/>`).join('')}`
+      : [[30, 26], [90, 34], [78, 14]].map(([cx, cy], i) => `<path class="vx-glitter" style="animation-delay:${(i * 1.7).toFixed(1)}s" d="M${cx} ${cy - 4}l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="#FFF3C4"/>`).join('')}`;
+  };
   // ═════════════ Animerade vädersymboler ═════════════
   const VTXT = {
     'clear-night': ['Klart', 'mane'], 'cloudy': ['Mulet', 'moln'], 'fog': ['Dimma', 'dimma'], 'hail': ['Hagel', 'regn'],
@@ -442,8 +532,10 @@ if (!window.Aura || window.Aura.v !== VER) {
     const acc = k.accent ? `--acc:${k.accent};` : '';
     const sidIn = sidor.map(s => `.aura[data-sida="${s}"] .sida[data-p="${s}"]`).join(',');
     return `
-    ${sidIn} { animation:sidain .38s var(--ease, cubic-bezier(.22,1,.36,1)) both; }
-    @keyframes sidain { from { opacity:0; transform:translateY(10px) scale(.995); } }
+    ${sidIn} { animation:sidain .28s ease-out both; }
+    @keyframes sidain { from { opacity:0; } }
+    .aura { --sx:0px; --sy:12px; } .aura[data-dir="bak"] { --sy:-12px; }
+    @media not all and (min-width:1000px) and (min-height:580px) { .aura { --sy:0px; --sx:18px; } .aura[data-dir="bak"] { --sy:0px; --sx:-18px; } }
     @media (prefers-reduced-motion:reduce) { ${sidIn} { animation:none; } }
     :host { display:block; }
     .aura { pointer-events:auto; white-space:normal; --r:26px; --ease:cubic-bezier(.22,1,.36,1); --fjader:cubic-bezier(.34,1.56,.64,1); --gap:16px;
@@ -455,9 +547,41 @@ if (!window.Aura || window.Aura.v !== VER) {
     .aura.mork { --bg:#080A15; --yta:#111427; --yta2:#181C34; --yta3:#222744; --text:#EEF0FF; --dim:rgba(238,240,255,.58); --svag:rgba(238,240,255,.34);
       --kant:rgba(255,255,255,.06); --acc:#7568FF; --acc2:#A69EFF; --acc-ink:#fff; --tog:rgba(255,255,255,.14); --ok:#4ADE80; --varn:#FBBF24; --fel:#FB7185; --info:#60A5FA;
       --skugga:inset 0 1px 0 rgba(255,255,255,.04), 0 24px 50px -28px rgba(0,0,0,.9); --rad:rgba(255,255,255,.06); }
-    .aura.noir { --bg:#0A0908; --yta:#141210; --yta2:#1C1916; --yta3:#28241F; --text:#F5EFE6; --dim:rgba(245,239,230,.58); --svag:rgba(245,239,230,.34);
-      --kant:rgba(255,236,210,.07); --acc:#D4AF7A; --acc2:#F0D9AE; --acc-ink:#1B150D; --tog:rgba(255,236,210,.14); --ok:#7CC9A0; --varn:#E8B85C; --fel:#E3806F; --info:#8DB4DE;
-      --skugga:inset 0 1px 0 rgba(255,236,210,.05), 0 24px 50px -28px rgba(0,0,0,.95); --rad:rgba(255,236,210,.06); }
+    .aura.noir { --bg:#0D0B09; --yta:#1B1815; --yta2:#25211D; --yta3:#332E28; --text:#F7F1E8; --dim:rgba(247,241,232,.68); --svag:rgba(247,241,232,.46);
+      --kant:rgba(255,236,210,.12); --acc:#D4AF7A; --acc2:#F0D9AE; --acc-ink:#1B150D; --tog:rgba(255,236,210,.14); --ok:#7CC9A0; --varn:#E8B85C; --fel:#E3806F; --info:#8DB4DE;
+      --skugga:inset 0 1px 0 rgba(255,236,210,.07), 0 24px 50px -28px rgba(0,0,0,.95); --rad:rgba(255,236,210,.09); }
+    .aura.noir:not(.glas) .kort { box-shadow:inset 0 1px 0 rgba(255,236,210,.08), 0 0 0 1px rgba(255,236,210,.07), 0 24px 50px -28px rgba(0,0,0,.95); }
+    /* Glas: hemmets foto suddigt bakom frostade glaskort */
+    .aura.glas { --bg:#07080A; --yta:rgba(255,255,255,.075); --yta2:rgba(255,255,255,.09); --yta3:rgba(255,255,255,.14); --text:#FFFFFF; --dim:rgba(255,255,255,.7); --svag:rgba(255,255,255,.45);
+      --kant:rgba(255,255,255,.14); --acc:#F3D7A4; --acc2:#FFF1D6; --acc-ink:#1D150A; --tog:rgba(255,255,255,.2); --rad:rgba(255,255,255,.1); --skugga:0 24px 60px -30px rgba(0,0,0,.55); }
+    .aura.glas .bg { background:#000; }
+    .aura.glas .bg::before { content:''; position:absolute; inset:-80px; width:auto; height:auto; left:-80px; top:-80px; border-radius:0; animation:none; opacity:1;
+      background:var(--glasbild, radial-gradient(70% 60% at 30% 20%, #5A4632, #14100C 70%)) center/cover; filter:blur(60px) saturate(115%) brightness(.36) contrast(1.1); }
+    .aura.glas .bg::after { content:''; position:absolute; inset:0; width:auto; height:auto; right:0; bottom:0; border-radius:0; animation:none; opacity:1; filter:none; background:radial-gradient(120% 90% at 50% 0%, transparent 40%, rgba(0,0,0,.55)); }
+    .aura.glas .kort { background:linear-gradient(160deg, rgba(255,255,255,.13), rgba(18,18,22,.28) 45%, rgba(10,10,14,.34)); border:1px solid rgba(255,255,255,.14);
+      backdrop-filter:blur(30px) saturate(170%); -webkit-backdrop-filter:blur(30px) saturate(170%); box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 24px 60px -30px rgba(0,0,0,.6); }
+    .aura.glas .forslag { background:linear-gradient(150deg, rgba(243,215,164,.42), rgba(243,215,164,.12)); border-color:rgba(243,215,164,.35); }
+    .aura.glas .chip, .aura.glas .flikar { background:rgba(255,255,255,.08); backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px); border-color:rgba(255,255,255,.14); }
+    .aura.glas .nav-logo { background:linear-gradient(145deg, #FFF6E4, #F0D29A 55%, #C99E58); }
+    /* Linne: ljust och lugnt – varmvitt, salviagrönt, mjuka skuggor */
+    .aura.linne { --bg:#E9ECE4; --yta:#FBFCF8; --yta2:#F0F3EB; --yta3:#E2E7DA; --text:#1B211C; --dim:rgba(27,33,28,.58); --svag:rgba(27,33,28,.36);
+      --kant:rgba(40,62,40,.08); --acc:#6F8F6A; --acc2:#A9C49B; --acc-ink:#fff; --tog:#D5DCCD; --ok:#3E9A62; --varn:#C68A1A; --fel:#D0503F; --info:#3B7DD8;
+      --skugga:0 1px 2px rgba(30,50,30,.05), 0 22px 46px -28px rgba(40,70,40,.35); --rad:rgba(40,62,40,.08); }
+    .aura.linne .bg::before { background:radial-gradient(60% 50% at 10% 0%, #F7F8F1, transparent 60%), radial-gradient(45% 45% at 100% 100%, #D3DDC8, transparent 60%), radial-gradient(40% 35% at 90% 10%, #EDE3D3, transparent 60%); }
+    .aura.linne .forslag { background:linear-gradient(135deg, #A9C49B, #6F8F6A 70%); }
+    .aura.linne .nav-logo { background:linear-gradient(145deg, #C9DDBC, #6F8F6A 60%, #4F6B4B); color:#fff; }
+    /* Aurora: frostat glas över ett långsamt norrsken */
+    .aura.aurora { --acc:#8FE3CF; --acc2:#D3FFF3; --acc-ink:#062B24; --kant:rgba(200,255,240,.14); }
+    .aura.aurora .bg { background:#04060D; }
+    .aura.aurora .bg::before { inset:-25%; left:-25%; top:-25%; filter:blur(50px) saturate(125%) brightness(.62);
+      background:radial-gradient(38% 42% at 22% 28%, #18A88E, transparent 62%), radial-gradient(42% 48% at 78% 22%, #6A47D6, transparent 62%),
+        radial-gradient(46% 50% at 55% 92%, #C8477A, transparent 62%), radial-gradient(30% 30% at 90% 75%, #2A6FDB, transparent 62%), #04060D;
+      animation:auroraDrift 46s ease-in-out infinite alternate; }
+    @keyframes auroraDrift { 0% { transform:translate(0, 0) rotate(0deg) scale(1); } 50% { transform:translate(4%, -3%) rotate(8deg) scale(1.06); } 100% { transform:translate(-3%, 4%) rotate(-6deg) scale(1.03); } }
+    .aura.aurora .kort { background:linear-gradient(160deg, rgba(255,255,255,.12), rgba(10,14,28,.32) 45%, rgba(6,8,18,.4)); border-color:rgba(200,255,240,.14); }
+    .aura.aurora .forslag { background:linear-gradient(150deg, rgba(143,227,207,.38), rgba(106,71,214,.22)); border-color:rgba(143,227,207,.32); }
+    .aura.aurora .nav-logo { background:linear-gradient(145deg, #D3FFF3, #8FE3CF 55%, #3FA88F); color:#062B24; }
+    @media (prefers-reduced-motion: reduce) { .aura.aurora .bg::before { animation:none; } }
     .aura.aura.aura.aura { ${acc} }
     .aura *, .aura *::before, .aura *::after { box-sizing:border-box; }
     :where(.aura button) { font:inherit; color:inherit; background:none; border:0; padding:0; margin:0; cursor:pointer; -webkit-tap-highlight-color:transparent; text-align:inherit; }
@@ -469,6 +593,8 @@ if (!window.Aura || window.Aura.v !== VER) {
       background:radial-gradient(circle, #1E6BFF, transparent 60%); opacity:.25; animation:drift 38s ease-in-out infinite alternate-reverse; }
     .ljus .bg::before { content:''; position:absolute; inset:-20%; background:radial-gradient(60% 50% at 15% 0%, #F7F2EA, transparent 60%), radial-gradient(50% 50% at 100% 100%, #E2D6C4, transparent 60%); }
     @keyframes drift { to { transform:translate(14vw, 10vh) scale(1.1); } }
+    /* Pekskärmar (telefon, surfplatta): bakgrundens ljus står still – annars måste alla glaskort göra om sin oskärpa varje bildruta */
+    @media (hover: none), (max-width: 999px) { .mork .bg::before, .mork .bg::after, .aura.aurora .bg::before { animation:none !important; } }
     .noir .bg::before { opacity:.28; } .noir .bg::after { background:radial-gradient(circle, #6B4523, transparent 60%); opacity:.32; }
     .tom { display:flex; align-items:center; gap:10px; color:var(--svag); font-size:13.5px; padding:6px 0; font-weight:600; }
     .fel { color:var(--fel); font-size:13px; }
@@ -478,23 +604,34 @@ if (!window.Aura || window.Aura.v !== VER) {
     .nav { position:relative; z-index:20; display:flex; flex-direction:column; align-items:center; gap:4px; }
     .nav-logo { width:44px; height:44px; border-radius:15px; display:grid; place-items:center; background:var(--acc); color:var(--acc-ink);
       box-shadow:0 10px 24px -8px color-mix(in srgb, var(--acc) 70%, transparent); }
+    .nav-logo { position:relative; overflow:hidden; isolation:isolate; background:linear-gradient(145deg, var(--acc2), var(--acc) 58%, color-mix(in srgb, var(--acc) 82%, #000));
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.55), inset 0 -3px 8px rgba(0,0,0,.14), 0 0 0 1px color-mix(in srgb, var(--acc) 55%, transparent), 0 12px 26px -10px color-mix(in srgb, var(--acc) 85%, transparent); }
+    .nav-logo .nik { width:23px; height:23px; stroke-width:1.75; } .nav-logo .nik-f { opacity:.22; }
+    .nav-logo::after { content:''; position:absolute; inset:-30%; pointer-events:none; background:linear-gradient(105deg, transparent 38%, rgba(255,255,255,.6) 50%, transparent 62%);
+      transform:translateX(-130%); animation:logoGlans 10s ease-in-out 2s infinite; }
+    @keyframes logoGlans { 0%, 78% { transform:translateX(-130%); } 92%, 100% { transform:translateX(130%); } }
     .navk { position:relative; width:58px; height:58px; border-radius:18px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
       color:var(--svag); transition:all .35s var(--ease); }
     .navk span { font-size:9.5px; font-weight:800; letter-spacing:.02em; }
     .navk:hover { color:var(--text); }
     .navk:active { transform:scale(.9); }
     ${aktiv} { background:var(--yta); color:var(--acc); box-shadow:var(--skugga); }
+    .nik { display:block; overflow:visible; transition:transform .4s var(--fjader); } .nik-f { opacity:0; transition:opacity .4s var(--ease); }
+    ${aktiv.split(',').map(x => x + ' .nik').join(',')} { animation:ikpop .55s var(--fjader); } ${aktiv.split(',').map(x => x + ' .nik-f').join(',')} { opacity:.2; }
+    @keyframes ikpop { 0% { transform:scale(.82); } 55% { transform:scale(1.1); } 100% { transform:scale(1); } }
     .gnk { display:none; }
     .topp-h .gnchip { display:none; } .gnchip.pa { background:linear-gradient(135deg, #3A4490, #232A5C); color:#E3E7FF; border-color:transparent; } .gnchip .chip-ik { background:none; color:#E3E7FF; } .gnchip b { font-variant-numeric:tabular-nums; }
     .main { position:relative; z-index:1; min-width:0; }
     .sida { display:none; }
-    ${visa} { display:block; animation:in .5s var(--ease) both; }
-    @keyframes in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
-    .lay > *, .kol > * { animation:upp .7s var(--ease) both; }
-    .lay > :nth-child(2), .kol > :nth-child(2) { animation-delay:.06s; } .lay > :nth-child(3), .kol > :nth-child(3) { animation-delay:.12s; }
-    .lay > :nth-child(4) { animation-delay:.18s; } .lay > :nth-child(5) { animation-delay:.24s; } .lay > :nth-child(6) { animation-delay:.3s; }
+    ${visa} { display:block; }
+    /* Korten glider in efter varandra, diagonalt över sidan */
+    .lay > *, .kol > * { animation:upp .55s cubic-bezier(.22,1,.36,1) both; animation-delay:calc(var(--d, 0) * 1s); }
+    .lay > :nth-child(2) { --d:.035; } .lay > :nth-child(3) { --d:.07; } .lay > :nth-child(4) { --d:.105; } .lay > :nth-child(5) { --d:.14; } .lay > :nth-child(6) { --d:.175; } .lay > :nth-child(n+7) { --d:.21; }
     .lay > .kol { animation:none; }
-    @keyframes upp { from { opacity:0; transform:translateY(14px) scale(.985); } to { opacity:1; transform:none; } }
+    .kol > :nth-child(2) { --d:.04; } .kol > :nth-child(3) { --d:.08; }
+    .lay > .kol:nth-child(2) > :nth-child(1) { --d:.035; } .lay > .kol:nth-child(2) > :nth-child(2) { --d:.075; } .lay > .kol:nth-child(2) > :nth-child(3) { --d:.115; }
+    .lay > .kol:nth-child(3) > :nth-child(1) { --d:.07; } .lay > .kol:nth-child(3) > :nth-child(2) { --d:.11; } .lay > .kol:nth-child(3) > :nth-child(3) { --d:.15; }
+    @keyframes upp { from { opacity:0; transform:translate3d(var(--sx), var(--sy), 0); } }
 
     @media (min-width:1000px) and (min-height:580px) {
       .aura { height:var(--h, 100dvh); overflow:hidden; display:grid; grid-template-columns:88px minmax(0, 1fr); }
@@ -504,23 +641,27 @@ if (!window.Aura || window.Aura.v !== VER) {
       .gnk-o { position:relative; width:46px; height:46px; border-radius:50%; display:grid; place-items:center; color:#E3E7FF; background:linear-gradient(135deg, #3A4490, #232A5C);
         box-shadow:0 8px 20px -6px rgba(58,68,144,.55); transition:transform .3s var(--ease), box-shadow .3s; }
       .gnk-o:active { transform:scale(.9); }
-      .gnk-o > svg { position:absolute; inset:-5px; width:56px; height:56px; transform:rotate(-90deg); } .gnk-o circle { fill:none; stroke-width:5; }
+      .gnk-o { background:radial-gradient(120% 120% at 30% 18%, #4C59B6, #232A5C 58%, #161A3E);
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.24), 0 0 0 1px rgba(140,155,255,.22), 0 10px 24px -8px rgba(58,68,144,.75); }
+      .gnk-o.kvall::before { content:''; position:absolute; inset:-7px; border-radius:50%; z-index:-1; pointer-events:none; background:radial-gradient(circle, rgba(120,134,230,.5), transparent 70%); animation:gnHalo 3.6s ease-in-out infinite alternate; }
+      @keyframes gnHalo { from { opacity:.25; transform:scale(.9); } to { opacity:1; transform:scale(1.18); } }
+      .gnk-o > svg:not(.gn-ik) { position:absolute; inset:-5px; width:56px; height:56px; transform:rotate(-90deg); } .gnk-o circle { fill:none; stroke-width:5; }
       .gnk-b { stroke:color-mix(in srgb, #6B78D0 22%, transparent); } .gnk-c { stroke:#6B78D0; stroke-linecap:round; transition:stroke-dashoffset 1s linear; }
       .gnk-t { font-size:9.5px; font-weight:800; letter-spacing:.02em; color:var(--svag); white-space:nowrap; } .gnk-t b { font-size:11px; color:#6B78D0; font-variant-numeric:tabular-nums; }
-      .nav:has(.gnk) { padding-bottom:96px; }
+      .nav.med-gnk { padding-bottom:96px; }
       .main { height:100%; display:flex; flex-direction:column; padding:16px 20px 18px 4px; gap:14px; min-height:0; }
       .sidor { flex:1; min-height:0; position:relative; }
       .sida { position:absolute; inset:0; }
       .lay { height:100%; }
       .lay > .kort, .kol > .kort { min-height:0; }
-      .kol > .mmkort { flex:none; } .mmkort .kh { margin-bottom:10px; } .mmkort .mm-bild { width:60px; height:60px; } .kol > .klimat { flex:0 1 auto; min-height:0; display:flex; flex-direction:column; } .kol > .klimat .kl-graf { flex:0 1 74px; min-height:30px; }
-      .kol > .forslag { display:flex; flex-direction:column; flex:1 0 auto; } .kol > .forslag .forslag-k { margin-top:auto; } .kol > .forslag .forslag-t { font-size:18.5px; }
+      .kol > .mmkort { flex:1 1 auto; min-height:0; } .mmkort .kh { margin-bottom:10px; } .mmkort .mm-bild { width:60px; height:60px; } .kol > .klimat { flex:0 1 auto; min-height:0; display:flex; flex-direction:column; } .kol > .klimat .kl-graf { flex:0 1 74px; min-height:30px; }
+      .kol > .forslag { display:flex; flex-direction:column; flex:1 1 auto; } .kol > .forslag .forslag-k { margin-top:auto; } .kol > .forslag .forslag-t { font-size:18.5px; }
       .klimat .matare { min-height:96px; }
       .rull-y, .aura .kort.rull-y { overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
       .rull-y::-webkit-scrollbar { display:none; }
     }
     @media (min-width:1000px) and (min-height:580px) and (max-height:840px) {
-      .aura .nav:has(.gnk) { padding-bottom:78px; gap:2px; } .aura .nav:has(.gnk) .navk { height:52px; } .aura .gnk { bottom:12px; }
+      .aura .nav.med-gnk { padding-bottom:78px; gap:2px; } .aura .nav.med-gnk .navk { height:52px; } .aura .gnk { bottom:12px; }
       .aura .klimat .matare { min-height:60px; } .aura .klimat .kh, .aura .forslag .kh { margin-bottom:8px; } .aura .klimat-rad { margin-top:6px; } .aura .klimat-rad > div { padding:6px; }
       .aura .forslag, .aura .mmkort { padding:14px 16px; } .aura .forslag-s { margin:2px 0 10px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; } .aura .mmkort .mm { gap:6px; } .aura .mmkort .mm-bild { width:52px; height:52px; }
     }
@@ -543,18 +684,28 @@ if (!window.Aura || window.Aura.v !== VER) {
     .kort { position:relative; background:var(--yta); border-radius:var(--r); padding:18px; box-shadow:var(--skugga); border:1px solid var(--kant); overflow:hidden; }
     .kh { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; }
     .kh-t { display:flex; align-items:center; gap:10px; font-size:11.5px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--dim); white-space:nowrap; min-width:0; overflow:hidden; text-overflow:ellipsis; }
-    .kh-ik { width:30px; height:30px; flex:none; border-radius:10px; background:var(--yta2); display:grid; place-items:center; color:var(--text); }
+    .kh-ik { width:30px; height:30px; flex:none; border-radius:50%; display:grid; place-items:center; color:var(--dim);
+      background:linear-gradient(150deg, color-mix(in srgb, var(--yta2) 85%, #fff 15%), var(--yta2)); box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 0 0 1px var(--kant); }
+    .kh-ik ha-icon { --mdc-icon-size:15px !important; width:15px !important; height:15px !important; }
     .pill { display:inline-flex; align-items:center; gap:6px; padding:5px 11px; border-radius:999px; font-size:12px; font-weight:800; background:var(--yta2); color:var(--dim); white-space:nowrap; }
     .pill.ok { background:color-mix(in srgb, var(--ok) 14%, transparent); color:var(--ok); } .pill.varn { background:color-mix(in srgb, var(--varn) 16%, transparent); color:var(--varn); }
     .pill.fel { background:color-mix(in srgb, var(--fel) 14%, transparent); color:var(--fel); } .pill.acc { background:color-mix(in srgb, var(--acc) 15%, transparent); color:var(--acc); }
     .knapp { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:10px 16px; border-radius:999px; font-weight:800; font-size:13.5px;
-      background:var(--yta2); transition:transform .3s var(--fjader), background .3s; white-space:nowrap; }
-    .knapp:active { transform:scale(.95); } .knapp.prim { background:var(--acc); color:var(--acc-ink); }
-    .vxl { position:relative; flex:none; width:44px; height:26px; border-radius:999px; background:var(--tog); transition:background .35s var(--ease); }
-    .vxl::after { content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; box-shadow:0 2px 5px rgba(0,0,0,.2);
-      transition:transform .5s var(--fjader); }
-    .vxl.pa { background:var(--acc); } .vxl.pa::after { transform:translateX(18px); }
-    .rund { width:44px; height:44px; flex:none; border-radius:50%; display:grid; place-items:center; background:var(--text); color:var(--yta); transition:transform .3s var(--fjader); }
+      background:linear-gradient(180deg, color-mix(in srgb, var(--yta2) 90%, #fff 10%), var(--yta2) 70%); white-space:nowrap;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 0 0 1px var(--kant), 0 6px 14px -8px rgba(0,0,0,.45); transition:transform .35s var(--fjader), box-shadow .35s var(--ease), filter .3s; }
+    .knapp:hover { filter:brightness(1.07); } .knapp:active { transform:scale(.95); box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 0 0 1px var(--kant), 0 2px 6px -4px rgba(0,0,0,.4); }
+    .knapp.prim { background:linear-gradient(135deg, var(--acc2), var(--acc) 62%); color:var(--acc-ink);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 0 0 1px color-mix(in srgb, var(--acc) 50%, transparent), 0 10px 24px -10px color-mix(in srgb, var(--acc) 85%, transparent); }
+    .vxl { position:relative; flex:none; width:44px; height:26px; border-radius:999px; background:var(--tog);
+      box-shadow:inset 0 1px 3px rgba(0,0,0,.28), inset 0 0 0 1px rgba(255,255,255,.04); transition:background .4s var(--ease), box-shadow .4s var(--ease); }
+    .vxl::after { content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:999px;
+      background:radial-gradient(circle at 35% 28%, #fff 0 30%, #F3EEE6 62%, #DCD3C6); box-shadow:0 2px 6px rgba(0,0,0,.3), 0 0 0 .5px rgba(0,0,0,.08);
+      transition:transform .55s var(--fjader), width .25s var(--ease); }
+    .vxl:active::after { width:25px; }
+    .vxl.pa { background:linear-gradient(135deg, var(--acc2), var(--acc) 70%);
+      box-shadow:inset 0 1px 1px rgba(255,255,255,.35), 0 0 0 1px color-mix(in srgb, var(--acc) 40%, transparent), 0 6px 16px -6px color-mix(in srgb, var(--acc) 85%, transparent); }
+    .vxl.pa::after { transform:translateX(18px); } .vxl.pa:active::after { transform:translateX(13px); }
+    .rund { width:44px; height:44px; flex:none; border-radius:50%; display:grid; place-items:center; background:var(--text); color:var(--bg); transition:transform .3s var(--fjader); }
     .rund.svag { background:var(--yta2); color:var(--text); } .rund.acc { background:var(--acc); color:var(--acc-ink); box-shadow:0 12px 26px -10px color-mix(in srgb, var(--acc) 80%, transparent); }
     .rund:active { transform:scale(.88); }
     .eq { display:inline-flex; gap:2px; align-items:flex-end; height:11px; }
@@ -577,19 +728,34 @@ if (!window.Aura || window.Aura.v !== VER) {
     .flikar { display:flex; gap:4px; padding:4px; border-radius:999px; background:var(--yta); box-shadow:var(--skugga); border:1px solid var(--kant); overflow-x:auto; scrollbar-width:none; flex:0 1 auto; min-width:0; }
     .flikar::-webkit-scrollbar { display:none; }
     .flik { padding:9px 16px; border-radius:999px; font-size:13px; font-weight:800; color:var(--dim); white-space:nowrap; transition:all .35s var(--ease); }
-    .flik.pa { background:var(--acc); color:var(--acc-ink); box-shadow:0 6px 16px -6px color-mix(in srgb, var(--acc) 70%, transparent); }
+    .flikar { position:relative; } .flikar > .flik, .nav > .navk { position:relative; z-index:1; }
+    .glid { position:absolute; z-index:0; left:0; top:0; pointer-events:none; border-radius:999px; will-change:transform, width, height;
+      background:linear-gradient(135deg, var(--acc2), var(--acc) 62%); box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 8px 20px -8px color-mix(in srgb, var(--acc) 80%, transparent); }
+    .nav > .glid { border-radius:18px; background:var(--yta); box-shadow:var(--skugga); }
+    .aura .flikar.medglid > .flik.pa, .aura .nav.medglid > .navk { background:transparent !important; box-shadow:none !important; }
+    .flik.pa { background:linear-gradient(135deg, var(--acc2), var(--acc) 62%); color:var(--acc-ink); box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 8px 20px -8px color-mix(in srgb, var(--acc) 80%, transparent); }
     .topp-h { display:flex; align-items:center; gap:10px; flex:none; }
     .chip { display:inline-flex; align-items:center; gap:8px; padding:6px 14px 6px 6px; border-radius:999px; background:var(--yta); box-shadow:var(--skugga); border:1px solid var(--kant);
       font-size:13px; font-weight:800; white-space:nowrap; }
     .chip-ik { width:30px; height:30px; border-radius:50%; display:grid; place-items:center; background:var(--yta2); }
+    .vtopp { position:relative; overflow:hidden; gap:10px; padding:3px 16px 3px 4px; isolation:isolate;
+      background:radial-gradient(120% 140% at 0% 50%, color-mix(in srgb, var(--vt) 26%, transparent), transparent 62%), linear-gradient(160deg, color-mix(in srgb, var(--yta) 80%, #fff 8%), var(--yta));
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.1), 0 0 0 1px color-mix(in srgb, var(--vt) 22%, var(--kant)), 0 10px 26px -14px color-mix(in srgb, var(--vt) 60%, transparent); border:0; transition:transform .35s var(--fjader); }
+    .vtopp:active { transform:scale(.96); }
+    .vtopp-ik { width:38px; height:38px; display:grid; place-items:center; flex:none; filter:drop-shadow(0 4px 10px color-mix(in srgb, var(--vt) 55%, transparent)); }
+    .vtopp-ik svg { width:38px; height:38px; }
+    .vtopp-t { display:flex; flex-direction:column; line-height:1.05; min-width:0; } .vtopp-t b { font-size:20px; font-weight:300; letter-spacing:-.04em; } .vtopp-t b sup { font-size:12px; font-weight:500; vertical-align:top; position:relative; top:2px; margin-left:1px; }
+    .vtopp-t small { font-size:10.5px; font-weight:700; color:var(--dim); max-width:104px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .vtopp-hl { display:flex; flex-direction:column; gap:1px; padding-left:10px; margin-left:2px; border-left:1px solid var(--kant); font-size:11px; font-weight:800; color:var(--dim); }
+    .vtopp-hl i { font-style:normal; display:flex; align-items:center; gap:1px; } .vtopp-hl i:first-child { color:var(--text); }
     .chip.ok .chip-ik { background:color-mix(in srgb, var(--ok) 16%, transparent); color:var(--ok); } .chip.varn .chip-ik { background:color-mix(in srgb, var(--varn) 18%, transparent); color:var(--varn); }
     .chip.fel { background:var(--fel); color:#fff; } .chip.fel .chip-ik { background:rgba(255,255,255,.2); }
     .klocka { font-size:28px; font-weight:300; letter-spacing:-.04em; font-variant-numeric:tabular-nums; padding:0 4px; }
     .kolon { animation:blink 2s steps(1) infinite; }
     @media not all and (min-width:1000px) and (min-height:580px) {
       .topp { flex-wrap:wrap; gap:10px; min-height:0; } .topp h1 { font-size:22px; } .klocka { display:none; }
-      .aura:has(.gnchip) .topp-namn { display:none; }
-      .flikar { order:3; width:100%; } .topp-h .chip .txt { display:none; } .topp-h .chip { padding:5px; }
+      .aura.med-gnchip .topp-namn { display:none; }
+      .flikar { order:3; width:100%; } .topp-h .chip .txt { display:none; } .topp-h .chip { padding:5px; } .topp-h .vtopp { padding:2px 12px 2px 2px; gap:6px; } .topp-h .vtopp small, .topp-h .vtopp .vtopp-hl { display:none; } .topp-h .vtopp-ik, .topp-h .vtopp-ik svg { width:34px; height:34px; }
     }
 
     /* ── Hem ── */
@@ -610,7 +776,9 @@ if (!window.Aura || window.Aura.v !== VER) {
     .hero::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,.62)); pointer-events:none; }
     .hero-in { position:absolute; inset:0; z-index:1; padding:22px; display:flex; flex-direction:column; justify-content:flex-end; gap:12px; }
     .hero-namn { font-size:32px; font-weight:800; letter-spacing:-.04em; line-height:1; text-shadow:0 2px 20px rgba(0,0,0,.3); }
-    .hero-chips { display:flex; gap:8px; flex-wrap:wrap; }
+    .hero-chips { display:flex; gap:8px; flex-wrap:wrap; } button.hc { font-family:inherit; color:inherit; cursor:pointer; max-width:100%; } button.hc:active { transform:scale(.96); }
+    .hc { min-width:0; } .hc > :not(ha-icon) { overflow:hidden; text-overflow:ellipsis; }
+    @media (min-width:1000px) and (min-height:580px) { .aura[data-sida="hem"] .topp .vtopp { display:none; } }
     .hc { display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border-radius:999px; font-size:12.5px; font-weight:800;
       background:rgba(255,255,255,.16); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border:1px solid rgba(255,255,255,.2); }
     .hero-topp { position:absolute; top:16px; right:16px; z-index:2; }
@@ -665,6 +833,45 @@ if (!window.Aura || window.Aura.v !== VER) {
     @keyframes anga { 0% { opacity:0; transform:translateY(4px); } 40% { opacity:.9; } 100% { opacity:0; transform:translateY(-8px); } }
     .r-strale { stroke-dasharray:4 3; animation:strale .6s linear infinite; } @keyframes strale { to { stroke-dashoffset:-7; } }
     .r-blad { transform-origin:60px 72px; animation:blad 6s ease-in-out infinite; } @keyframes blad { 50% { transform:rotate(2deg); } }
+    /* ── Levande hushåll ── */
+    .rb { transform-box:view-box; transform-origin:0 0; transform:translate(50px, 60px); }
+    .rb-cleaning { animation:rbStad 18s linear infinite; }
+    @keyframes rbStad { 0% { transform:translate(34px, 76px) rotate(0deg); } 20% { transform:translate(34px, 45px) rotate(0deg); } 25% { transform:translate(34px, 45px) rotate(90deg); }
+      45% { transform:translate(62px, 45px) rotate(90deg); } 50% { transform:translate(62px, 45px) rotate(180deg); } 70% { transform:translate(62px, 76px) rotate(180deg); }
+      75% { transform:translate(62px, 76px) rotate(270deg); } 95% { transform:translate(34px, 76px) rotate(270deg); } 100% { transform:translate(34px, 76px) rotate(360deg); } }
+    .rb-returning { animation:rbHem 5s cubic-bezier(.45,0,.3,1) infinite; }
+    @keyframes rbHem { 0% { transform:translate(32px, 46px) rotate(-50deg); opacity:0; } 10% { opacity:1; } 70%, 100% { transform:translate(65px, 61px) rotate(0deg); opacity:1; } }
+    .rb-docked { transform:translate(65px, 61px); } .rb-error { transform:translate(52px, 62px); animation:rbSkak .5s ease-in-out infinite; }
+    @keyframes rbSkak { 0%, 100% { transform:translate(52px, 62px); } 25% { transform:translate(50.5px, 62px) rotate(-3deg); } 75% { transform:translate(53.5px, 62px) rotate(3deg); } }
+    .hk-damm .hh-bild .produkt { height:96%; max-width:92%; max-height:230px; }
+    .rb-borste { transform-box:fill-box; transform-origin:center; animation:snurr .45s linear infinite; }
+    .rb-led.blink { animation:blink 1.4s ease-in-out infinite; }
+    .rb-smula { animation:rbSmula 18s linear infinite; } @keyframes rbSmula { 0%, 35% { opacity:.85; } 45%, 92% { opacity:0; } 100% { opacity:.85; } }
+    .rb-blixt { transform-box:fill-box; transform-origin:center; animation:rbLadda 1.6s ease-in-out infinite; } @keyframes rbLadda { 0%, 100% { opacity:.35; transform:scale(.9); } 50% { opacity:1; transform:scale(1.1); } }
+    .rb-fel { transform-box:fill-box; transform-origin:center bottom; animation:rbFel 1s ease-in-out infinite; } @keyframes rbFel { 50% { transform:translateY(-3px); } }
+    .rb-pil { animation:rbPil 1.2s ease-in-out infinite; } @keyframes rbPil { 0%, 100% { opacity:.2; transform:translateX(-3px); } 50% { opacity:1; transform:translateX(2px); } }
+    .kf-brum { animation:kfBrum .18s linear infinite; } @keyframes kfBrum { 0%, 100% { transform:translate(0, 0); } 25% { transform:translate(.4px, -.3px); } 75% { transform:translate(-.4px, .3px); } }
+    .kf-prog { transform-box:fill-box; transform-origin:left center; animation:kfProg 7s ease-in-out infinite; } @keyframes kfProg { from { transform:scaleX(0); } 85%, to { transform:scaleX(1); } }
+    .kf-andas, .kf-lampa { animation:blink 3s ease-in-out infinite; }
+    .kf-ljus { animation:kfLjus 4s ease-in-out infinite alternate; } @keyframes kfLjus { from { opacity:.18; } to { opacity:.34; } }
+    .kf-fyll { transform-box:view-box; transform-origin:60px 99px; animation:kfFyll 7s ease-in-out infinite; } @keyframes kfFyll { 0% { transform:translateY(20px); } 85%, 100% { transform:translateY(0); } }
+    .kf-droppe { animation:kfDroppe .7s ease-in infinite; } @keyframes kfDroppe { from { transform:translateY(0); opacity:1; } to { transform:translateY(20px); opacity:0; } }
+    .vx-b { transform-box:view-box; transform-origin:60px 72px; --r0:0deg; animation:vxSvaj var(--t, 5s) ease-in-out infinite alternate; }
+    .vx-b.b1 { --t:5.2s; } .vx-b.b2 { --t:4.6s; animation-delay:-1.3s; } .vx-b.b3 { --t:6s; animation-delay:-2.2s; }
+    .vx-planta.torr .b1 { --r0:-17deg; } .vx-planta.torr .b2 { --r0:17deg; } .vx-planta.torr .b3 { --r0:12deg; }
+    @keyframes vxSvaj { from { transform:rotate(calc(var(--r0) - 2deg)); } to { transform:rotate(calc(var(--r0) + 2.5deg)); } }
+    .vx-kanna { transform-box:view-box; transform-origin:110px 22px; animation:vxKanna 4s ease-in-out infinite; }
+    @keyframes vxKanna { 0%, 15% { transform:rotate(0deg); } 30%, 70% { transform:rotate(-24deg); } 85%, 100% { transform:rotate(0deg); } }
+    .vx-droppe { opacity:0; animation:vxDroppe 4s linear infinite; }
+    @keyframes vxDroppe { 0%, 30% { opacity:0; transform:translate(0, 0); } 33% { opacity:1; transform:translate(-2px, 6px); } 48% { opacity:1; transform:translate(-8px, 46px); } 50%, 100% { opacity:0; transform:translate(-8px, 48px); } }
+    .vx-jord-torr { animation:vxJord 4s ease-in-out infinite; } @keyframes vxJord { 0%, 45% { fill:#B5966F; } 70% { fill:#7A5A3F; } 100% { fill:#B5966F; } }
+    .vx-glitter { transform-box:fill-box; transform-origin:center; opacity:0; animation:vxGlitter 5.1s ease-in-out infinite; } @keyframes vxGlitter { 0%, 70%, 100% { opacity:0; transform:scale(.4); } 80% { opacity:1; transform:scale(1); } }
+    .vx { position:relative; } .vx-dr { position:absolute; left:28px; top:4px; z-index:1; width:18px; height:18px; border-radius:50%; display:grid; place-items:center; color:#fff;
+      background:#5AA2E8; box-shadow:0 0 0 2px var(--yta), 0 4px 10px -4px #5AA2E8; animation:vxStuds 1.6s cubic-bezier(.3,1.6,.5,1) infinite; }
+    @keyframes vxStuds { 0%, 60%, 100% { transform:translateY(0); } 30% { transform:translateY(-4px); } }
+    .vx.torr .ring circle:nth-child(2) { animation:vxRingPuls 2s ease-in-out infinite; } @keyframes vxRingPuls { 50% { opacity:.45; } }
+    .aura.intro .vx .ring circle:nth-child(2) { animation:vxRingIn 1.2s cubic-bezier(.22,1,.36,1) .2s both; } @keyframes vxRingIn { from { stroke-dasharray:0 200; } }
+    @media (prefers-reduced-motion: reduce) { .rb, .rb *, .kf-brum, .kf-prog, .kf-fyll, .kf-droppe, .vx-b, .vx-kanna, .vx-droppe, .vx-jord-torr, .vx-glitter, .vx-dr { animation:none !important; } }
     /* Klimat */
     .klimat { display:flex; flex-direction:column; position:relative; isolation:isolate; }
     .kl-bg { position:absolute; inset:0; z-index:-1; pointer-events:none; background:radial-gradient(110% 70% at 0% 0%, color-mix(in srgb, var(--kf) 16%, transparent), transparent 70%); transition:background 1s; }
@@ -674,6 +881,94 @@ if (!window.Aura || window.Aura.v !== VER) {
     .kl-trend, .kl-fukt { display:inline-flex; align-items:center; gap:3px; font-size:11.5px; font-weight:700; color:var(--dim); white-space:nowrap; } .kl-trend.upp { color:#E07A3A; } .kl-trend.ner { color:#4F94D8; }
     .kl-graf { position:relative; flex:1; min-height:48px; margin:12px 0 0; } .kl-graf svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
     .kl-pkt { position:absolute; width:9px; height:9px; margin:-4.5px 0 0 -4.5px; border-radius:50%; background:var(--kf); box-shadow:0 0 0 3px var(--yta), 0 0 0 6px color-mix(in srgb, var(--kf) 30%, transparent); animation:klpuls 2.4s ease-in-out infinite; }
+    /* Klimat: temperaturen tonar mot sin färg, kurvan ritas fram, fuktringen och rummen i glas */
+    .kl-info > span { justify-self:start; justify-content:flex-start; max-width:100%; }
+    .kl-temp { font-size:54px; background:linear-gradient(180deg, var(--text) 45%, color-mix(in srgb, var(--kf) 55%, var(--text))); -webkit-background-clip:text; background-clip:text; color:transparent; }
+    .kl-temp sup { -webkit-text-fill-color:var(--kf); }
+    .kl-bg { animation:klAndas 7s ease-in-out infinite alternate; } @keyframes klAndas { from { opacity:.6; } }
+    .kl-ring { flex:none; transform:rotate(-90deg); fill:none; stroke-width:2.8; margin-right:2px; } .kl-ring circle { stroke:var(--yta3); } .kl-ring .kl-ring-v { stroke:#6FB6F0; stroke-linecap:round; }
+    .intro .kl-graf svg { animation:klVisa 1.5s cubic-bezier(.65,0,.35,1) .15s both; } @keyframes klVisa { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0 0 0 0); } }
+    .intro .kl-pkt { animation:klIn .45s var(--fjader) 1.5s both; } @keyframes klIn { from { opacity:0; transform:scale(.3); } }
+    .kl-rum button { background:linear-gradient(160deg, color-mix(in srgb, var(--yta2) 92%, #fff 6%), var(--yta2)); box-shadow:inset 0 0 0 1px var(--kant); transition:transform .35s var(--fjader); }
+    .kl-rum button:active { transform:scale(.96); } .kl-rum button i { background:var(--c); box-shadow:0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent), 0 0 10px var(--c); }
+    @media (prefers-reduced-motion: reduce) { .nav-logo::after, .kl-bg, .kl-graf svg, .kl-pkt { animation:none !important; } }
+    /* God natt: månskäran gungar, stjärnorna blinkar */
+    .gn-ik { display:block; overflow:visible; } .gn-mane { transform-box:fill-box; transform-origin:50% 50%; animation:gnGung 6s ease-in-out infinite alternate; filter:drop-shadow(0 0 3px rgba(227,231,255,.55)); }
+    @keyframes gnGung { from { transform:rotate(-9deg); } to { transform:rotate(6deg); } }
+    .gn-s { transform-box:fill-box; transform-origin:center; animation:gnBlink 2.8s ease-in-out infinite; } .gn-s.s2 { animation-delay:1.4s; }
+    @keyframes gnBlink { 0%, 100% { opacity:.2; transform:scale(.55); } 50% { opacity:1; transform:scale(1); } }
+    @media (prefers-reduced-motion: reduce) { .gn-mane, .gn-s, .gnk-o::before { animation:none !important; } }
+    /* Smart förslag */
+    .forslag { isolation:isolate; } .forslag > .kh, .forslag > .fs-inne { position:relative; z-index:1; }
+    .fs-sym { position:absolute; right:-18px; bottom:-14px; z-index:0; color:#fff; opacity:.14; pointer-events:none; animation:fsSvav 7s ease-in-out infinite alternate; }
+    @keyframes fsSvav { from { transform:translateY(0) rotate(-6deg); } to { transform:translateY(-10px) rotate(2deg); } }
+    .kol > .forslag .fs-inne { display:flex; flex-direction:column; flex:1; } .fs-inne .forslag-k { margin-top:auto; }
+    .kol > .forslag .forslag-t { font-size:20px; letter-spacing:-.03em; } .forslag-t { text-shadow:0 2px 14px rgba(0,0,0,.18); }
+    .forslag .knapp { box-shadow:0 10px 24px -10px rgba(0,0,0,.45), inset 0 -1px 0 rgba(0,0,0,.06); transition:transform .35s var(--fjader); } .forslag .knapp:active { transform:scale(.96); }
+    .forslag .forslag-ign { backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); box-shadow:inset 0 0 0 1px rgba(255,255,255,.22); }
+    .fs-prickar { display:flex; gap:4px; align-items:center; } .fs-prickar i { width:6px; height:6px; border-radius:3px; background:rgba(255,255,255,.4); transition:width .4s var(--fjader); }
+    .fs-prickar i.pa { width:16px; background:#fff; }
+    .intro .fs-inne, .fs-inne.nytt { animation:fsIn .6s cubic-bezier(.22,1,.36,1) both; } @keyframes fsIn { from { opacity:0; transform:translateY(10px); } }
+    .intro .fs-sym, .nytt ~ .fs-sym { animation:fsSymIn 1s cubic-bezier(.22,1,.36,1) both, fsSvav 7s ease-in-out 1s infinite alternate; } @keyframes fsSymIn { from { opacity:0; transform:translateY(20px) scale(.8); } }
+    /* Spelas nu */
+    .mmkort { overflow:hidden; } .mmkort > .mm-bg { inset:-40px; filter:blur(40px) saturate(1.7); opacity:.26; } .mmkort > .mm-bg.pa { opacity:.42; }
+    .mm-bild { position:relative; transition:transform .6s var(--fjader); box-shadow:0 14px 26px -12px rgba(0,0,0,.65), inset 0 0 0 1px rgba(255,255,255,.08); }
+    .mm.spelar .mm-bild { animation:mmAndas 4s ease-in-out infinite alternate; } @keyframes mmAndas { from { transform:scale(1); } to { transform:scale(1.04); } }
+    .mmkort .prog { height:5px; border-radius:3px; background:color-mix(in srgb, var(--text) 12%, transparent); overflow:visible; }
+    .mmkort .prog i { position:relative; background:linear-gradient(90deg, color-mix(in srgb, var(--acc) 55%, transparent), var(--acc)); border-radius:3px; box-shadow:0 0 12px color-mix(in srgb, var(--acc) 50%, transparent); }
+    .mmkort .prog i::after { content:''; position:absolute; right:-5px; top:50%; width:11px; height:11px; margin-top:-5.5px; border-radius:50%; background:#fff; box-shadow:0 0 0 3px color-mix(in srgb, var(--acc) 45%, transparent), 0 2px 6px rgba(0,0,0,.35); }
+    .mm-spela { position:relative; background:linear-gradient(145deg, var(--acc2), var(--acc) 60%) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 14px 30px -10px color-mix(in srgb, var(--acc) 85%, transparent) !important; }
+    .mm.spelar .mm-spela::after { content:''; position:absolute; inset:-2px; border-radius:50%; border:1.5px solid var(--acc); animation:skRing2 2.4s ease-out infinite; pointer-events:none; }
+    .mm-knappar .ikk:active { transform:scale(.86); }
+    @media (prefers-reduced-motion: reduce) { .fs-sym, .fs-inne, .mm-bild, .mm-spela::after { animation:none !important; } }
+    /* Vänsterkolumnen: förslaget kompakt med rullande text, spelaren luftig */
+    .aura .forslag-s.fs-rull { display:block; -webkit-line-clamp:unset; max-height:calc(1.45em * 3); overflow:hidden; margin:3px 0 12px; }
+    .fs-rull.rullar { -webkit-mask:linear-gradient(transparent, #000 14%, #000 86%, transparent); mask:linear-gradient(transparent, #000 14%, #000 86%, transparent); }
+    .fs-rull.rullar > div { animation:fsRull var(--t, 8s) ease-in-out infinite alternate; padding:.2em 0; }
+    @keyframes fsRull { 0%, 18% { transform:translateY(0); } 82%, 100% { transform:translateY(var(--d, 0)); } }
+    .aura .kol > .forslag .forslag-s.fs-rull { flex:1 1 0; min-height:2.9em; max-height:none; }
+    .aura .kol > .forslag .fs-sym { opacity:.1; }
+    .kol > .forslag .forslag-t { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .aura .fs-sym { top:30px; bottom:auto; right:-14px; } .aura .fs-sym ha-icon { --mdc-icon-size:96px !important; width:96px !important; height:96px !important; }
+    .kol > .mmkort .mm { flex:1; gap:10px; } .kol > .mmkort .mm-bild { width:72px; height:72px; border-radius:16px; }
+    .kol > .mmkort .mm-topp { flex:1; align-items:center; } .kol > .mmkort .mm-knappar { margin-top:2px; }
+    .mq { overflow:hidden; white-space:nowrap; } .mq > span { display:inline-block; }
+    .mq.rullar { text-overflow:clip; -webkit-mask:linear-gradient(90deg, #000 85%, transparent); mask:linear-gradient(90deg, #000 85%, transparent); }
+    .mq.rullar > span { animation:mqRull var(--t, 9s) ease-in-out infinite alternate; }
+    @keyframes mqRull { 0%, 20% { transform:translateX(0); } 80%, 100% { transform:translateX(var(--d, 0)); } }
+    @media (prefers-reduced-motion: reduce) { .fs-rull > div, .mq > span { animation:none !important; } }
+    /* ── Media: samma uttryck som Spelas nu-kortet på hem ── */
+    .aura .mp-bg { opacity:.32; transition:opacity .8s var(--ease); } .aura .mp.spelar .mp-bg { opacity:.5; }
+    .aura .mp-omslag { box-shadow:0 34px 60px -26px rgba(0,0,0,.75), inset 0 0 0 1px rgba(255,255,255,.08); transition:transform .8s var(--fjader); }
+    .aura .mp.spelar .mp-omslag { animation:mmAndas 5s ease-in-out infinite alternate; }
+    .aura .mp-titel { font-size:27px; letter-spacing:-.04em; text-shadow:0 2px 18px rgba(0,0,0,.25); } .aura .mp-artist { font-weight:600; }
+    .aura .mmkort .prog, .aura .mp-bar .prog { height:5px; border-radius:3px; background:color-mix(in srgb, var(--text) 12%, transparent); overflow:visible; }
+    .aura .mp-bar .prog i { position:relative; background:linear-gradient(90deg, color-mix(in srgb, var(--acc) 55%, transparent), var(--acc)); border-radius:3px; box-shadow:0 0 12px color-mix(in srgb, var(--acc) 50%, transparent); }
+    .aura .mp-bar .prog i::after { content:''; position:absolute; right:-6px; top:50%; width:12px; height:12px; margin-top:-6px; border-radius:50%; background:#fff; box-shadow:0 0 0 3px color-mix(in srgb, var(--acc) 45%, transparent), 0 2px 6px rgba(0,0,0,.35); }
+    .aura .spela { position:relative; background:linear-gradient(145deg, var(--acc2), var(--acc) 60%); box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 16px 34px -12px color-mix(in srgb, var(--acc) 85%, transparent); }
+    .aura .mp.spelar .spela::after { content:''; position:absolute; inset:-2px; border-radius:50%; border:1.5px solid var(--acc); animation:skRing2 2.4s ease-out infinite; pointer-events:none; }
+    .aura .mp-knappar .ikk.pa { color:var(--acc); filter:drop-shadow(0 0 8px color-mix(in srgb, var(--acc) 60%, transparent)); }
+    .aura .mp-vol input[type=range] { height:5px; background:linear-gradient(90deg, color-mix(in srgb, var(--acc) 55%, transparent), var(--acc) var(--v, 0%), color-mix(in srgb, var(--text) 12%, transparent) var(--v, 0%)); }
+    .aura .mp-vol input[type=range]::-webkit-slider-thumb { width:16px; height:16px; box-shadow:0 0 0 4px color-mix(in srgb, var(--acc) 35%, transparent), 0 2px 6px rgba(0,0,0,.35); }
+    .aura .mp-vol input[type=range]::-moz-range-thumb { width:16px; height:16px; box-shadow:0 0 0 4px color-mix(in srgb, var(--acc) 35%, transparent); }
+    .aura .hog { background:linear-gradient(160deg, color-mix(in srgb, var(--yta2) 92%, #fff 6%), var(--yta2)); box-shadow:inset 0 0 0 1px var(--kant); color:var(--dim); transition:transform .35s var(--fjader), color .3s; }
+    .aura .hog:active { transform:scale(.96); } .aura .hog .hog-ik { box-shadow:0 0 0 1px var(--kant); }
+    .aura .hog.vald { color:var(--text); background:linear-gradient(150deg, color-mix(in srgb, var(--acc) 26%, var(--yta)), color-mix(in srgb, var(--acc) 10%, var(--yta)));
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.1), inset 0 0 0 1px color-mix(in srgb, var(--acc) 45%, transparent), 0 8px 20px -12px var(--acc); }
+    .aura .hog.vald .hog-ik { background:var(--acc); color:var(--acc-ink); box-shadow:0 0 12px color-mix(in srgb, var(--acc) 55%, transparent); }
+    .aura .mflikar { position:relative; } .aura .mflikar > .mflik { position:relative; z-index:1; transition:color .3s; } .aura .mflik.pa { color:var(--bg); }
+    .aura .mflikar.medglid > .mflik.pa { background:transparent; } .aura .mflikar > .glid { border-radius:999px; background:var(--text); box-shadow:0 6px 16px -8px rgba(0,0,0,.4); }
+    .aura .mflik { background:linear-gradient(160deg, color-mix(in srgb, var(--yta2) 92%, #fff 6%), var(--yta2)); box-shadow:inset 0 0 0 1px var(--kant); }
+    .aura .mrad h3 { font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); margin:0 2px 10px; }
+    .aura .ruta-bild { border-radius:20px; box-shadow:0 18px 30px -20px rgba(0,0,0,.65), inset 0 0 0 1px rgba(255,255,255,.07); }
+    .aura .ruta-spela { width:30px; height:30px; right:8px; bottom:8px; background:rgba(12,12,16,.42); color:#fff; backdrop-filter:blur(10px) saturate(140%); -webkit-backdrop-filter:blur(10px) saturate(140%);
+      box-shadow:inset 0 0 0 1px rgba(255,255,255,.22), 0 6px 14px -6px rgba(0,0,0,.5); opacity:1; }
+    .aura .ruta:active .ruta-spela { background:var(--acc); color:var(--acc-ink); }
+    .aura .ruta b { font-size:13.5px; margin-top:9px; letter-spacing:-.01em; } .aura .ruta small { font-weight:600; }
+    .aura .nasta { background:linear-gradient(160deg, color-mix(in srgb, var(--yta2) 92%, #fff 6%), var(--yta2)); box-shadow:inset 0 0 0 1px var(--kant); }
+    .aura.intro .mrad .ruta { animation:skIn .5s cubic-bezier(.22,1,.36,1) both; animation-delay:.25s; }
+    .aura.intro .mrad .ruta:nth-child(2) { animation-delay:.3s; } .aura.intro .mrad .ruta:nth-child(3) { animation-delay:.35s; } .aura.intro .mrad .ruta:nth-child(4) { animation-delay:.4s; } .aura.intro .mrad .ruta:nth-child(n+5) { animation-delay:.45s; }
+    @media (prefers-reduced-motion: reduce) { .mp-omslag, .spela::after, .ruta { animation:none !important; } }
     @keyframes klpuls { 50% { box-shadow:0 0 0 3px var(--yta), 0 0 0 9px color-mix(in srgb, var(--kf) 0%, transparent); } }
     .kl-band { position:absolute; left:2px; transform:translateY(-110%); font-size:9.5px; font-weight:800; color:var(--ok); opacity:.75; }
     .kl-mm { display:flex; justify-content:space-between; margin-top:4px; font-size:11px; font-weight:800; color:var(--text); white-space:nowrap; } .kl-mm span { display:inline-flex; align-items:center; gap:1px; }
@@ -735,6 +1030,10 @@ if (!window.Aura || window.Aura.v !== VER) {
     .vk-topp { display:flex; align-items:center; justify-content:space-between; }
     .vk-temp { font-size:44px; font-weight:300; letter-spacing:-.05em; line-height:1; }
     .vk-txt { font-size:13px; color:var(--dim); font-weight:700; margin-top:4px; }
+    .vk-vx { position:relative; display:flex; gap:2px; padding:3px; margin-left:auto; border-radius:999px; background:var(--yta2); flex:none; }
+    .vk-vx button { position:relative; z-index:1; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:800; color:var(--dim); transition:color .3s; }
+    .vk-vx button.pa { color:var(--bg); background:var(--text); } .aura .vk-vx.medglid button.pa { background:transparent; } .vk-vx > .glid { background:var(--text); border-radius:999px; }
+    .vd { position:relative; } .vd-mm { position:absolute; right:8px; top:7px; font-style:normal; font-size:10px; font-weight:800; color:var(--info); }
     .vdagar { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-top:12px; }
     .vd { padding:9px 10px 7px; border-radius:16px; background:var(--yta2); display:flex; flex-direction:column; gap:2px; }
     .vd small { font-size:10.5px; font-weight:800; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; }
@@ -834,7 +1133,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     .sokfalt input::placeholder { color:var(--svag); }
     .mflikar { display:flex; gap:6px; margin:12px 0; flex:none; overflow-x:auto; scrollbar-width:none; }
     .mflik { padding:8px 14px; border-radius:999px; font-size:13px; font-weight:800; color:var(--dim); background:var(--yta2); white-space:nowrap; max-width:260px; overflow:hidden; text-overflow:ellipsis; }
-    .mflik.pa { background:var(--text); color:var(--yta); }
+    .mflik.pa { background:var(--text); color:var(--bg); }
     .mlista { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
     .bib:has(.tvp) .sokfalt { display:none; }
     .tvp { display:flex; flex-direction:column; gap:16px; padding:2px; }
@@ -962,7 +1261,8 @@ if (!window.Aura || window.Aura.v !== VER) {
     .stapel.forbi i { opacity:.3; }
     .stapel.nu i { opacity:1; box-shadow:0 0 0 2px var(--yta), 0 0 0 3.5px var(--text); }
     .stapel.basta::before { content:""; position:absolute; left:-2px; right:-2px; bottom:-4px; height:calc(var(--h) + 10px); border-radius:8px; background:color-mix(in srgb, var(--acc) 22%, transparent); }
-    .nu-lapp { position:absolute; bottom:calc(var(--h) + 12px); left:50%; transform:translateX(-50%); white-space:nowrap; padding:4px 9px; border-radius:999px; background:var(--text); color:var(--yta); font-size:11.5px; font-weight:800; }
+    .nu-lapp.vanster { left:-2px !important; transform:none !important; } .nu-lapp.hoger { left:auto !important; right:-2px; transform:none !important; }
+    .nu-lapp { position:absolute; bottom:calc(var(--h) + 12px); left:50%; transform:translateX(-50%); white-space:nowrap; padding:4px 9px; border-radius:999px; background:var(--text); color:var(--bg); font-size:11.5px; font-weight:800; }
     .axel { display:grid; grid-template-columns:repeat(var(--n), minmax(12px, 1fr)); gap:4px; min-width:calc(var(--n) * 14px); margin-top:8px; font-size:10.5px; color:var(--svag); font-weight:800; }
     .axel span { text-align:center; } .axel .dagdel { color:var(--acc); }
     .forklaring { display:flex; gap:16px; flex-wrap:wrap; margin-top:12px; font-size:12px; color:var(--dim); font-weight:700; }
@@ -1008,7 +1308,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     .vm-mal button { width:44px; height:44px; border-radius:14px; background:var(--yta); display:grid; place-items:center; } .vm-mal button:active { transform:scale(.92); }
     .vm-mal small { display:block; font-size:10.5px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); } .vm-mal b { font-size:24px; font-weight:800; letter-spacing:-.03em; }
     .vm-chips { display:flex; flex-wrap:wrap; gap:5px; } .vm-chips button { display:flex; align-items:center; gap:4px; padding:7px 10px; border-radius:999px; background:var(--yta2); font-size:12px; font-weight:800; color:var(--dim); }
-    .vm-chips button.pa { background:var(--text); color:var(--yta); } .vm-chips.pre button { padding:5px 10px; font-size:11.5px; }
+    .vm-chips button.pa { background:var(--text); color:var(--bg); } .vm-chips.pre button { padding:5px 10px; font-size:11.5px; }
     .r-flode { animation:flode 1.6s ease-in-out infinite; transform-box:fill-box; } @keyframes flode { 0% { opacity:.15; transform:translateY(-3px); } 50% { opacity:.95; } 100% { opacity:.15; transform:translateY(4px); } }
     .diag-knapp { display:inline-flex; align-items:center; gap:4px; padding:4px 10px; border-radius:999px; background:var(--yta2); font-size:11.5px; font-weight:800; color:var(--dim); white-space:nowrap; } .diag-knapp.varn { background:color-mix(in srgb, var(--varn) 14%, var(--yta2)); color:var(--varn); }
     .portlay { display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); grid-template-rows:auto; grid-auto-rows:minmax(0, 1fr); gap:var(--gap); } .portlay > .portlagen { grid-column:1 / -1; }
@@ -1041,7 +1341,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     .handkort { display:flex; flex-direction:column; min-height:0; } .hand-lista { flex:1; min-height:0; overflow-y:auto; scrollbar-width:none; margin:0 -6px; padding:0 6px; } .hand-lista::-webkit-scrollbar { display:none; }
     @media not all and (min-width:1000px) and (min-height:580px) { .hand-lista { max-height:460px; } }
     .hand-filter { display:flex; gap:4px; margin:-2px 0 8px; overflow-x:auto; scrollbar-width:none; } .hand-filter button { padding:5px 11px; border-radius:999px; background:var(--yta2); font-size:12px; font-weight:800; color:var(--dim); white-space:nowrap; }
-    .hand-filter button.pa { background:var(--text); color:var(--yta); }
+    .hand-filter button.pa { background:var(--text); color:var(--bg); }
     .hand-dag { font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); margin:10px 0 4px; } .hand-dag:first-child { margin-top:0; }
     .hand-rad { display:flex; align-items:center; gap:10px; width:100%; padding:6px 4px; border-radius:14px; text-align:left; position:relative; }
     .hand-rad::before { content:''; position:absolute; left:51px; top:-6px; bottom:-6px; width:2px; background:var(--yta3); z-index:0; } .hand-rad:last-child::before { bottom:50%; }
@@ -1061,7 +1361,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     .larm-mitt { position:relative; width:134px; height:134px; border-radius:50%; display:grid; place-items:center; color:var(--lf);
       background:radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--lf) 26%, var(--yta)), color-mix(in srgb, var(--lf) 8%, var(--yta)) 70%);
       box-shadow:0 20px 50px -14px color-mix(in srgb, var(--lf) 60%, transparent), inset 0 1px 0 rgba(255,255,255,.3); }
-    .larm-mitt svg { position:absolute; inset:-6px; width:calc(100% + 12px); height:calc(100% + 12px); transform:rotate(-90deg); }
+    .larm-mitt > svg:not(.skold) { position:absolute; inset:-6px; width:calc(100% + 12px); height:calc(100% + 12px); transform:rotate(-90deg); }
     .larm-mitt circle { fill:none; stroke-width:4; } .larm-mitt .ned-bak { stroke:var(--yta3); }
     .larm-mitt .ned-c { stroke:var(--lf); stroke-linecap:round; stroke-dasharray:${CIRK.toFixed(1)}; transition:stroke-dashoffset 1s linear; }
     .larm-mitt b { font-size:46px; font-weight:300; color:var(--text); }
@@ -1079,6 +1379,75 @@ if (!window.Aura || window.Aura.v !== VER) {
     .sk small { font-size:12px; color:var(--dim); font-weight:700; white-space:nowrap; }
     .sk.pa { background:color-mix(in srgb, var(--sf) 14%, var(--yta)); box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--sf) 40%, transparent); }
     .sk.pa .sk-ik { background:var(--sf); color:#fff; } .sk.pa small { color:var(--sf); }
+    /* ── Säkerhet: levande sköld, statusring, glidande lägesväljare ── */
+    .larm { position:relative; isolation:isolate; }
+    .saklay.ny .larm-ring { width:158px; height:158px; } .saklay.ny .larm-mitt { width:110px; height:110px; }
+    .larm-ring::before { content:''; position:absolute; inset:-70px; border-radius:50%; pointer-events:none; z-index:-1;
+      background:radial-gradient(circle, color-mix(in srgb, var(--lf) 24%, transparent), transparent 62%); animation:skAndas 5s ease-in-out infinite alternate; }
+    @keyframes skAndas { from { opacity:.5; transform:scale(.92); } to { opacity:1; transform:scale(1.04); } }
+    .larm-ring::after { content:''; position:absolute; inset:7px; border-radius:50%; pointer-events:none; opacity:0;
+      background:conic-gradient(from 0deg, transparent 0 260deg, color-mix(in srgb, var(--lf) 50%, transparent) 360deg);
+      -webkit-mask:radial-gradient(circle, transparent 66%, #000 67%); mask:radial-gradient(circle, transparent 66%, #000 67%); }
+    .larmat .larm-ring::after { opacity:1; animation:skSvep 4s linear infinite; } .larmar .larm-ring::after { opacity:1; animation:skSvep 1.1s linear infinite; }
+    @keyframes skSvep { to { transform:rotate(360deg); } }
+    .lr { position:absolute; inset:0; width:100%; height:100%; transform:rotate(-90deg); overflow:visible; pointer-events:none; }
+    .lr-seg { fill:none; stroke-width:2.4; stroke-linecap:round; stroke:var(--ok); opacity:.8; transition:stroke .6s, opacity .6s; }
+    .lr-seg.varn { stroke:var(--varn); opacity:1; animation:skBlink 1.6s ease-in-out infinite alternate; } .lr-seg.fel { stroke:var(--fel); opacity:1; } .lr-seg.inf { stroke:var(--info); }
+    .larmat .lr-seg { stroke:var(--lf); opacity:.95; } @keyframes skBlink { from { opacity:.4; } }
+    .intro .lr-seg, .nytt .lr-seg { animation:skSeg 1s cubic-bezier(.22,1,.36,1) both; animation-delay:calc(var(--i) * 90ms + .1s); }
+    @keyframes skSeg { from { stroke-dasharray:0 400; } }
+    .larm-mitt { background:radial-gradient(circle at 50% 26%, color-mix(in srgb, var(--lf) 30%, var(--yta)), color-mix(in srgb, var(--lf) 6%, var(--yta)) 72%);
+      box-shadow:0 24px 50px -16px color-mix(in srgb, var(--lf) 65%, transparent), inset 0 1px 0 rgba(255,255,255,.26), inset 0 0 0 1px color-mix(in srgb, var(--lf) 30%, transparent); transition:transform .45s var(--fjader); }
+    .larm-mitt:active { transform:scale(.94); }
+    .skold { display:block; overflow:visible; filter:drop-shadow(0 4px 12px color-mix(in srgb, var(--lf) 55%, transparent)); }
+    .skold-f { opacity:.13; transition:opacity .6s; } .larmat .skold-f { opacity:.3; } .skold-g { stroke-width:1.7; }
+    .intro .skold-k, .nytt .skold-k { stroke-dasharray:1; animation:skRita 1.1s cubic-bezier(.65,0,.35,1) both; }
+    .intro .skold-g, .nytt .skold-g { stroke-dasharray:1; animation:skRita .7s cubic-bezier(.65,0,.35,1) .6s both; }
+    .intro .skold-f, .nytt .skold-f { animation:skTona 1s ease .5s both; }
+    @keyframes skRita { from { stroke-dashoffset:1; } to { stroke-dashoffset:0; } } @keyframes skTona { from { opacity:0; } }
+    .nytt .larm-mitt { animation:skPop .7s var(--fjader); } @keyframes skPop { 0% { transform:scale(.86); } 60% { transform:scale(1.05); } 100% { transform:scale(1); } }
+    .larmar .skold { animation:skSkak .45s ease-in-out infinite; } @keyframes skSkak { 0%, 100% { transform:rotate(0); } 25% { transform:rotate(-7deg); } 75% { transform:rotate(7deg); } }
+    .larm .seg { box-shadow:inset 0 1px 3px rgba(0,0,0,.16); } .larm .seg.medglid > .seg-i { display:none; }
+    .larm .seg > .glid { border-radius:15px; background:linear-gradient(150deg, color-mix(in srgb, var(--lf) 24%, var(--yta)), color-mix(in srgb, var(--lf) 9%, var(--yta)));
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px color-mix(in srgb, var(--lf) 32%, transparent), 0 10px 24px -12px color-mix(in srgb, var(--lf) 80%, transparent); }
+    .seg button { transition:color .4s; } .seg button ha-icon { transition:transform .45s var(--fjader); } .seg button:active ha-icon { transform:scale(.82); }
+    .rl-rad { background:linear-gradient(160deg, color-mix(in srgb, var(--yta2) 94%, #fff 6%), var(--yta2)); box-shadow:inset 0 1px 0 rgba(255,255,255,.04); transition:background .3s, transform .35s var(--fjader); }
+    .rl-rad:active { transform:scale(.98); }
+    .rl-ik { position:relative; width:28px; height:28px; flex:none; border-radius:50%; display:grid; place-items:center; color:var(--dim); background:var(--yta); box-shadow:0 0 0 1px var(--kant); }
+    .rl-ik::after, .rl-ik::before { content:''; position:absolute; right:-1px; top:-1px; width:8px; height:8px; border-radius:50%; background:var(--ok); }
+    .rl-ik::after { box-shadow:0 0 0 2px var(--yta2); } .rl-ik::before { display:none; }
+    .rl-ik.varn::after, .rl-ik.varn::before { background:var(--varn); } .rl-ik.fel::after, .rl-ik.fel::before { background:var(--fel); } .rl-ik.inf::after { background:var(--info); }
+    .rl-ik.varn::before, .rl-ik.fel::before { display:block; animation:skRing 1.8s ease-out infinite; }
+    @keyframes skRing { from { transform:scale(1); opacity:.7; } to { transform:scale(3); opacity:0; } }
+    .intro .rl-rad { animation:skIn .55s cubic-bezier(.22,1,.36,1) both; animation-delay:calc(var(--i, 0) * 55ms + .25s); }
+    @keyframes skIn { from { opacity:0; transform:translateY(8px); } }
+    /* Kameror: långsam zoom, sökarram i hörnen (lyser när en person syns), LIVE som pulserar */
+    .kam.stor img { animation:skZoom 26s ease-in-out infinite alternate; transform-origin:60% 40%; } @keyframes skZoom { to { transform:scale(1.07); } }
+    .kam-hud { position:absolute; inset:10px; pointer-events:none; --hc:rgba(255,255,255,.6); opacity:.75;
+      background:linear-gradient(var(--hc), var(--hc)) left top / 20px 1.5px, linear-gradient(var(--hc), var(--hc)) left top / 1.5px 20px,
+        linear-gradient(var(--hc), var(--hc)) right top / 20px 1.5px, linear-gradient(var(--hc), var(--hc)) right top / 1.5px 20px,
+        linear-gradient(var(--hc), var(--hc)) left bottom / 20px 1.5px, linear-gradient(var(--hc), var(--hc)) left bottom / 1.5px 20px,
+        linear-gradient(var(--hc), var(--hc)) right bottom / 20px 1.5px, linear-gradient(var(--hc), var(--hc)) right bottom / 1.5px 20px; background-repeat:no-repeat; }
+    .kam.person .kam-hud { --hc:var(--varn); animation:skHud 1.3s ease-in-out infinite alternate; } @keyframes skHud { from { opacity:.35; transform:scale(1.015); } to { opacity:1; transform:scale(1); } }
+    .live { background:rgba(10,10,14,.36); backdrop-filter:blur(10px) saturate(140%); -webkit-backdrop-filter:blur(10px) saturate(140%); box-shadow:inset 0 0 0 1px rgba(255,255,255,.16); letter-spacing:.08em; }
+    .live::before { animation:skLive 1.6s ease-out infinite; } @keyframes skLive { from { box-shadow:0 0 0 0 rgba(255,77,77,.7); } to { box-shadow:0 0 0 7px rgba(255,77,77,0); } }
+    .kam-tumm { position:relative; } .kam-tumm > .kam { z-index:1; } .kam-tumm.medglid > .kam.tumm.pa { box-shadow:none; }
+    .kam-tumm > .glid { z-index:2; border-radius:14px; background:none; box-shadow:0 0 0 2px var(--yta), 0 0 0 4px var(--acc), 0 10px 26px -10px var(--acc); }
+    .kam.tumm { transition:opacity .4s, transform .4s var(--fjader); } .kam.tumm:active { transform:scale(.96); }
+    /* Händelser: staplar som växer fram, glidande filter, nya händelser pulserar */
+    .hand-akt i { border-radius:3px 3px 1.5px 1.5px; background:color-mix(in srgb, var(--text) 9%, transparent); transform-origin:50% 100%; }
+    .hand-akt i.har { background:linear-gradient(to top, color-mix(in srgb, var(--acc) 30%, transparent), color-mix(in srgb, var(--acc) 78%, transparent)); }
+    .hand-akt i.nu { background:linear-gradient(to top, color-mix(in srgb, var(--acc) 55%, transparent), var(--acc)); box-shadow:0 0 14px color-mix(in srgb, var(--acc) 55%, transparent); animation:skNu 2.4s ease-in-out infinite alternate; }
+    @keyframes skNu { from { opacity:.65; } }
+    .intro .hand-akt i { animation:skStapel .8s cubic-bezier(.22,1,.36,1) both; animation-delay:calc(var(--i) * 18ms + .1s); } @keyframes skStapel { from { transform:scaleY(0); } }
+    .hand-filter { position:relative; } .hand-filter > button { position:relative; z-index:1; transition:color .3s; } .hand-filter.medglid > button.pa { background:transparent; color:var(--bg); }
+    .hand-filter > .glid { border-radius:999px; background:var(--text); box-shadow:0 6px 16px -8px rgba(0,0,0,.4); }
+    .hand-rad::before { background:linear-gradient(var(--yta3), color-mix(in srgb, var(--yta3) 35%, transparent)); }
+    .hand-rad .hik { box-shadow:0 0 0 3px var(--yta), inset 0 0 0 1px color-mix(in srgb, var(--hf) 30%, transparent); }
+    .hand-rad .hik.farsk::after { content:''; position:absolute; inset:0; border-radius:50%; border:1.5px solid var(--hf); animation:skRing2 2.2s ease-out infinite; }
+    @keyframes skRing2 { from { transform:scale(1); opacity:.8; } to { transform:scale(1.75); opacity:0; } }
+    .intro .hand-rad { animation:skIn .5s cubic-bezier(.22,1,.36,1) both; animation-delay:calc(min(var(--i, 0), 14) * 35ms + .3s); }
+    @media (prefers-reduced-motion: reduce) { .larm *, .larm-ring::before, .larm-ring::after, .kam img, .kam-hud, .hand-akt i, .hand-rad, .hik::after, .live::before, .rl-ik::before { animation:none !important; } }
     .kamkort { display:flex; flex-direction:column; }
     .kamgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); grid-auto-rows:minmax(150px, 1fr); gap:12px; }
     @media (min-width:1000px) and (min-height:580px) { .kamgrid { flex:1; min-height:0; overflow-y:auto; scrollbar-width:none; } }
@@ -1105,7 +1474,75 @@ if (!window.Aura || window.Aura.v !== VER) {
     .vh-mork { color:#F4F6FF; --dim:rgba(244,246,255,.68); --yta2:rgba(255,255,255,.09); --text:#F4F6FF; }
     .vh .vchip { backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); box-shadow:inset 0 0 0 1px rgba(255,255,255,.18); }
     .vh .kh-ik { background:rgba(255,255,255,.22); } .vh .wi { filter:drop-shadow(0 10px 18px rgba(0,0,0,.18)); }
+    /* Väderkortet: ljus som följer vädret, djup nertill, lite brus – och mätvärdena i en glaspanel */
+    .vh-glod { position:absolute; z-index:-1; left:-90px; top:-150px; width:420px; height:420px; border-radius:50%; pointer-events:none;
+      background:radial-gradient(circle, color-mix(in srgb, var(--vt) 50%, transparent), transparent 64%); filter:blur(26px); animation:vglod 16s ease-in-out infinite alternate; }
+    @keyframes vglod { to { transform:translate(40px, 24px) scale(1.12); } }
+    .vh::before { content:''; position:absolute; inset:0; z-index:-1; pointer-events:none; opacity:.5;
+      background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"), linear-gradient(to top, rgba(0,0,0,.22), transparent 55%); }
+    .vh-ljus::before { background:linear-gradient(to top, rgba(255,255,255,.25), transparent 55%); }
+    .vnu-ik { position:relative; display:grid; place-items:center; } .vnu-ik .wi { width:104px; height:104px; filter:drop-shadow(0 14px 28px color-mix(in srgb, var(--vt) 45%, rgba(0,0,0,.25))); }
+    .vh .vnu-temp { font-size:76px; font-weight:200; letter-spacing:-.06em; line-height:.86; display:flex; align-items:flex-start; }
+    .vh-mork .vnu-temp { background:linear-gradient(180deg, #fff 30%, color-mix(in srgb, var(--vt) 45%, #fff)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+    .vnu-temp sup { font-size:.42em; font-weight:300; margin:.12em 0 0 .04em; }
+    .vh .vnu-txt { font-size:19px; margin-top:8px; }
+    .vnu-sma { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; } .vnu-sma span { display:inline-flex; align-items:center; gap:3px; padding:5px 11px; border-radius:999px; font-size:12px; font-weight:700; color:var(--dim);
+      background:rgba(255,255,255,.08); box-shadow:inset 0 0 0 1px rgba(255,255,255,.12); } .vh-ljus .vnu-sma span { background:rgba(255,255,255,.45); box-shadow:inset 0 0 0 1px rgba(255,255,255,.6); }
+    .vnu-sma b { color:var(--text); font-weight:800; }
+    .vstat { display:grid; grid-template-columns:repeat(var(--k, 3), minmax(0, 1fr)); border-radius:22px; overflow:hidden; align-self:center;
+      background:linear-gradient(160deg, rgba(255,255,255,.12), rgba(255,255,255,.04)); backdrop-filter:blur(18px) saturate(140%); -webkit-backdrop-filter:blur(18px) saturate(140%);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.18), inset 0 0 0 1px rgba(255,255,255,.12), 0 20px 40px -26px rgba(0,0,0,.5); }
+    .vh-ljus .vstat { background:linear-gradient(160deg, rgba(255,255,255,.62), rgba(255,255,255,.32)); box-shadow:inset 0 1px 0 #fff, inset 0 0 0 1px rgba(255,255,255,.7), 0 20px 40px -26px rgba(80,60,30,.35); }
+    .vs { display:flex; flex-direction:column; gap:4px; padding:12px 16px; min-width:0; text-align:left; box-shadow:-1px 0 0 rgba(255,255,255,.09), 0 -1px 0 rgba(255,255,255,.09); }
+    .vh-ljus .vs { box-shadow:-1px 0 0 rgba(30,26,21,.07), 0 -1px 0 rgba(30,26,21,.07); }
+    .vs span { display:flex; align-items:center; gap:5px; font-size:10.5px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--dim); white-space:nowrap; }
+    .vs b { font-size:19px; font-weight:300; letter-spacing:-.02em; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:7px; }
+    button.vs { font:inherit; color:inherit; cursor:pointer; transition:background .3s; } button.vs:active { background:rgba(255,255,255,.06); }
+    .vs.vadra b { color:var(--vf); font-weight:500; } .vs.vadra b i { width:8px; height:8px; border-radius:50%; background:var(--vf); box-shadow:0 0 0 4px color-mix(in srgb, var(--vf) 22%, transparent), 0 0 12px var(--vf); }
     .vh-stj { position:absolute; inset:0 0 30% 0; z-index:-1; pointer-events:none; } .vh-stj i { position:absolute; width:2px; height:2px; border-radius:50%; background:#fff; animation:blink 3.6s ease-in-out infinite; }
+    /* ── Levande väderlandskap ── */
+    .vnu-kort { overflow:hidden; } .vland { --fg:#1a2a20; position:relative; isolation:isolate; overflow:hidden; border-radius:inherit; height:100%; min-height:262px; display:grid; grid-template-rows:1fr auto; background:var(--fg); color:#fff; }
+    .vl-svg { position:absolute; inset:0; width:100%; height:100%; z-index:-2; display:block; }
+    .vland::before { content:''; position:absolute; inset:0; z-index:-1; pointer-events:none;
+      background:linear-gradient(100deg, rgba(4,7,18,.42), rgba(4,7,18,.08) 38%, transparent 55%), linear-gradient(to top, rgba(4,7,14,.62), rgba(4,7,14,.18) 26%, transparent 40%), radial-gradient(140% 120% at 50% 40%, transparent 55%, rgba(0,0,0,.35)); }
+    .vland::after { content:''; position:absolute; inset:0; z-index:-1; pointer-events:none; opacity:.55; mix-blend-mode:overlay;
+      background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+    .vl-topp { padding:22px 28px 0; }
+    .vl-plats { display:flex; align-items:center; gap:8px; font-size:11px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:rgba(255,255,255,.78); }
+    .vl-plats i { width:6px; height:6px; border-radius:50%; background:#fff; box-shadow:0 0 0 3px rgba(255,255,255,.18), 0 0 10px #fff; }
+    .vl-temp { font-size:78px; font-weight:200; letter-spacing:-.07em; line-height:.9; margin:8px 0 0 -3px; text-shadow:0 6px 40px rgba(0,0,0,.25); display:flex; }
+    .vl-temp sup { font-size:.4em; font-weight:300; margin:.14em 0 0 .06em; letter-spacing:0; }
+    .vl-txt { font-size:19px; font-weight:600; letter-spacing:-.01em; margin-top:8px; text-shadow:0 2px 16px rgba(0,0,0,.35); }
+    .vl-sma { margin-top:4px; font-size:13px; color:rgba(255,255,255,.74); text-shadow:0 1px 10px rgba(0,0,0,.4); } .vl-sma b { color:#fff; font-weight:700; } .vl-sma em { font-style:normal; opacity:.45; margin:0 8px; }
+    .vl-rad { display:grid; grid-template-columns:repeat(var(--n, 6), minmax(0, 1fr)); margin:0 28px; padding:12px 0 16px; border-top:1px solid rgba(255,255,255,.16); }
+    .vl-vs { padding:0 16px; position:relative; min-width:0; text-align:left; } .vl-vs:first-child { padding-left:0; }
+    button.vl-vs { background:none; border:0; color:inherit; font:inherit; cursor:pointer; } button.vl-vs:active { opacity:.7; }
+    .vl-vs + .vl-vs::before { content:''; position:absolute; left:0; top:4px; bottom:4px; width:1px; background:linear-gradient(transparent, rgba(255,255,255,.18), transparent); }
+    .vl-vs span { display:block; font-size:10px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:rgba(255,255,255,.62); white-space:nowrap; }
+    .vl-vs b { display:flex; align-items:baseline; gap:3px; margin-top:5px; font-size:21px; font-weight:300; letter-spacing:-.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .vl-vs b small { font-size:11.5px; font-weight:600; color:rgba(255,255,255,.62); letter-spacing:0; }
+    .vl-vadra b { align-items:center; gap:8px; color:#fff; } .vl-vadra b i { width:7px; height:7px; flex:none; border-radius:50%; background:var(--vf); box-shadow:0 0 0 4px color-mix(in srgb, var(--vf) 22%, transparent), 0 0 12px var(--vf); }
+    @media not all and (min-width:1000px) and (min-height:580px) {
+      .vland { min-height:0; height:auto; grid-template-rows:auto auto; } .vl-svg { width:1000px; height:380px; left:calc(50% - 780px); right:auto; bottom:auto; }
+      .vland::before { background:linear-gradient(100deg, rgba(4,7,18,.4), transparent 60%), linear-gradient(to top, var(--fg) 30%, transparent 52%); }
+      .vl-topp { padding:22px 20px 0; min-height:300px; } .vl-temp { font-size:78px; }
+      .vl-rad { grid-template-columns:repeat(3, minmax(0, 1fr)); margin:0 20px; row-gap:14px; padding:14px 0 18px; }
+      .vl-vs:nth-child(4) { padding-left:0; } .vl-vs:nth-child(4)::before { display:none; } .vl-vs b { font-size:19px; } }
+    /* Rörelse: bara transform och opacity */
+    .vl-moln { animation:vlDrift var(--t, 90s) ease-in-out infinite alternate; } @keyframes vlDrift { from { transform:translateX(calc(var(--s, 50px) * -1)); } to { transform:translateX(var(--s, 50px)); } }
+    .vl-stral { transform-box:fill-box; transform-origin:center; animation:vlSnurr 140s linear infinite; } @keyframes vlSnurr { to { transform:rotate(360deg); } }
+    .vl-stj { animation:vlBlink var(--t, 4s) ease-in-out infinite alternate; animation-delay:var(--d, 0s); } @keyframes vlBlink { from { opacity:.2; } to { opacity:1; } }
+    .vl-glit { animation:vlGlit var(--t, 5s) ease-in-out infinite alternate; animation-delay:var(--d, 0s); } @keyframes vlGlit { from { opacity:.1; } to { opacity:.7; } }
+    .vl-dropp { animation:vlRegn var(--t, .8s) linear infinite; animation-delay:var(--d, 0s); } @keyframes vlRegn { from { transform:translate(0, -40px); } to { transform:translate(var(--dx, -50px), 420px); } }
+    .vl-flinga { animation:vlSno var(--t, 10s) linear infinite; animation-delay:var(--d, 0s); }
+    @keyframes vlSno { from { transform:translate(0, -20px); } 50% { transform:translate(calc(var(--dx, 0px) * .5 + 16px), 190px); } to { transform:translate(var(--dx, 0px), 400px); } }
+    .vl-dis { animation:vlDis var(--t, 40s) ease-in-out infinite alternate; } @keyframes vlDis { from { transform:translateX(-70px); } to { transform:translateX(70px); } }
+    .vl-svaj { transform-box:fill-box; transform-origin:50% 100%; animation:vlSvaj var(--t, 4s) ease-in-out infinite alternate; animation-delay:var(--d, 0s); }
+    @keyframes vlSvaj { from { transform:rotate(calc(var(--a, 1deg) * -.4)); } to { transform:rotate(var(--a, 1deg)); } }
+    .vl-blixt, .vl-blixtljus { opacity:0; animation:vlBlixt 11s linear infinite; }
+    @keyframes vlBlixt { 0%, 93% { opacity:0; } 93.5% { opacity:1; } 94.5% { opacity:.1; } 95.2% { opacity:.8; } 97%, 100% { opacity:0; } }
+    .vl-fon { animation:vlFon 9s ease-in-out infinite alternate; } @keyframes vlFon { 0%, 75% { opacity:1; } 88% { opacity:.86; } 100% { opacity:1; } }
+    @media (prefers-reduced-motion: reduce) { .vland * { animation:none !important; } .vl-blixt, .vl-blixtljus { opacity:0; } }
     @keyframes blink { 50% { opacity:.15; } }
     .vsidokort { display:flex; flex-direction:column; } .radar-slot { display:block; } .vsidokort > .sido-slot { flex:1; display:flex; flex-direction:column; justify-content:space-between; }
     .vsidokort > .sido-slot > .sido-del { margin-top:0; } .vsidokort .solbage { max-width:250px; }
@@ -1215,7 +1652,8 @@ if (!window.Aura || window.Aura.v !== VER) {
     .vchip b { margin-left:auto; padding-left:8px; font-size:13px; }
     .vchip b { color:var(--text); }
     .vchip.vadra { cursor:pointer; color:var(--vf); font:inherit; font-size:12px; font-weight:800; text-align:left; } .vh .vchip.vadra { box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--vf) 60%, transparent); }
-    @media not all and (min-width:1000px) and (min-height:580px) { .vnu { grid-template-columns:auto minmax(0, 1fr); } .vchips { grid-column:1 / -1; } .vnu-temp { font-size:72px; } }
+    @media not all and (min-width:1000px) and (min-height:580px) { .vnu { grid-template-columns:auto minmax(0, 1fr); } .vchips, .vstat { grid-column:1 / -1; } .vnu-temp { font-size:72px; }
+      .vnu-ik .wi { width:84px; height:84px; } .vstat { --k:3 !important; } .vs { padding:10px 12px; } .vs b { font-size:17px; } }
     .tim-rull { overflow-x:auto; scrollbar-width:none; margin:0 -18px; padding:0 18px; overscroll-behavior-x:contain; }
     .tim-rull::-webkit-scrollbar { display:none; }
     .tim { position:relative; display:grid; grid-auto-flow:column; grid-auto-columns:62px; }
@@ -1252,7 +1690,11 @@ if (!window.Aura || window.Aura.v !== VER) {
     /* ── Hushåll ── */
     /* Spabad */
     .hhlay > .hk-spa { grid-row:span 2; }
-    .hhlay.medspa .dryck { font-size:10.5px; } .hhlay.medspa .bp-ok { font-size:0; gap:0; padding-inline:10px; } .hhlay.medspa .dryck span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .hhlay:is(.medspa, .medhl) .kort .kh { flex-wrap:wrap; row-gap:6px; } .hhlay:is(.medspa, .medhl) .kort .kh .kh-t { letter-spacing:.05em; overflow:visible; }
+    .hhlay:is(.medspa, .medhl) .kort .kh > :last-child:not(.kh-t) { margin-left:auto; }
+    .hhlay:is(.medspa, .medhl) .hk-buss .kh { flex-wrap:nowrap; } .hhlay:is(.medspa, .medhl) .hk-buss .kh-ik { display:none; }
+    .hhlay:is(.medspa, .medhl) .hk-batt .lankar { grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; } .hhlay:is(.medspa, .medhl) .hk-batt .lank { font-size:0; gap:0; justify-content:center; padding:8px 0; }
+    .hhlay:is(.medspa, .medhl) .dryck { font-size:10.5px; } .hhlay:is(.medspa, .medhl) .bp-ok { font-size:0; gap:0; padding-inline:10px; } .hhlay:is(.medspa, .medhl) .dryck span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .hk-spa { position:relative; isolation:isolate; overflow:hidden; display:flex; flex-direction:column; }
     .sp-glod { position:absolute; inset:0; z-index:-1; pointer-events:none; background:radial-gradient(90% 50% at 50% 30%, color-mix(in srgb, var(--g) 22%, transparent), transparent 70%); transition:background 1s; }
     .pill.spa { background:color-mix(in srgb, #36B9E0 16%, transparent); color:#36B9E0; }
@@ -1294,7 +1736,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     .sp-led { animation:spled 2s ease-in-out infinite; } @keyframes spled { 50% { opacity:.45; } }
     .enh .produkt.spa { right:-3%; top:26%; height:46%; max-width:74%; overflow:visible; } .enheter.fyra .enh .produkt.spa { top:30%; height:38%; max-width:80%; }
     .hhlay { display:grid; grid-template-columns:repeat(var(--hhk, 3), minmax(0, 1fr)); grid-template-rows:minmax(0, 1.2fr) minmax(0, 1fr); gap:var(--gap); }
-    .temaval { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; flex:none; }
+    .temaval { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; flex:none; }
     .tv { padding:8px 6px; border-radius:16px; background:var(--yta2); text-align:center; box-shadow:inset 0 0 0 1.5px transparent; transition:box-shadow .3s, transform .3s var(--fjader); min-width:0; }
     .tv:active { transform:scale(.95); } .tv.pa { box-shadow:inset 0 0 0 1.5px var(--acc); }
     .tv-p { display:block; height:30px; border-radius:10px; margin-bottom:6px; background:linear-gradient(135deg, var(--a) 56%, var(--b) 56%); box-shadow:inset 0 0 0 1px rgba(128,128,128,.25); }
@@ -1315,6 +1757,8 @@ if (!window.Aura || window.Aura.v !== VER) {
     .buss-in { display:flex; flex-direction:column; } .buss-tid span { color:var(--dim); }
     .buss-kv { display:grid; grid-template-columns:repeat(auto-fit, minmax(70px, 1fr)); gap:6px; margin-top:auto; padding-top:8px; }
     .buss-kv > div { padding:6px 10px; border-radius:14px; background:var(--yta2); } .buss-kv span { display:block; font-size:11px; color:var(--dim); font-weight:800; white-space:nowrap; }
+    .hhlay:is(.medspa, .medhl) .buss-kv { grid-template-columns:repeat(2, minmax(0, 1fr)); } .hhlay:is(.medspa, .medhl) .buss-kv > div:nth-child(n+3) { display:none; }
+    .hhlay:is(.medspa, .medhl) .buss-kv > div { padding:6px 8px; } .hhlay:is(.medspa, .medhl) .buss-kv span { overflow:hidden; text-overflow:ellipsis; }
     .buss-kv b { font-size:16px; font-weight:700; letter-spacing:-.02em; white-space:nowrap; }
     .buss-form { display:flex; gap:6px; align-items:center; margin-top:10px; flex:none; }
     .buss-form label { flex:1; min-width:0; display:flex; align-items:center; gap:6px; padding:0 10px; height:42px; border-radius:14px; background:var(--yta2); color:var(--dim); }
@@ -1335,13 +1779,13 @@ if (!window.Aura || window.Aura.v !== VER) {
     .buss-p-aktiv button { font-size:12px; font-weight:800; color:var(--acc); white-space:nowrap; }
     @media not all and (min-width:1000px) and (min-height:580px) {
       .hhlay { display:flex; flex-direction:column; }
-      .hk-vaxt { order:1; } .hk-buss { order:2; } .hk-damm { order:3; } .hk-kaffe { order:4; } .hk-todo { order:5; } .hk-kal { order:6; } .hk-server { order:7; } .hk-inst { order:8; }
+      .hk-vaxt { order:1; } .hk-buss { order:2; } .hk-damm { order:3; } .hk-kaffe { order:4; } .hk-todo { order:5; } .hk-kal { order:6; } .hk-server { order:7; } .hk-inst { order:8; } .hk-batt { order:9; }
       .hhlay .hh-bild { min-height:0; height:140px; flex:none; } .hhlay .sp-bild { flex:none; height:170px; } .hhlay .hh-bild .produkt { height:120px; }
     }
     .hh { display:flex; flex-direction:column; height:100%; }
     .dam-val { display:flex; gap:6px; margin:-4px 0 10px; overflow-x:auto; scrollbar-width:none; flex:none; }
     .dam-val button { flex:none; display:flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; background:var(--yta2); font-size:12.5px; font-weight:800; color:var(--dim); transition:all .3s var(--ease); }
-    .dam-val button.pa { background:var(--text); color:var(--yta); }
+    .dam-val button.pa { background:var(--text); color:var(--bg); }
     .dam-val i { width:7px; height:7px; border-radius:50%; background:var(--acc); animation:glod 1.6s ease-in-out infinite; }
     .hh-bild { position:relative; flex:1; min-height:110px; display:grid; place-items:center; margin:0 0 12px; border-radius:20px; background:var(--yta2); overflow:hidden; }
     .hh-bild .produkt { width:auto; height:86%; max-width:72%; max-height:180px; }
@@ -1364,9 +1808,192 @@ if (!window.Aura || window.Aura.v !== VER) {
     .ti.klar .box { background:var(--acc); border-color:var(--acc); color:var(--acc-ink); } .ti.klar span { text-decoration:line-through; color:var(--svag); }
     .todo-ny { display:flex; align-items:center; gap:10px; margin-top:8px; padding:0 14px; height:44px; border-radius:14px; background:var(--yta2); color:var(--svag); flex:none; }
     .todo-ny input { flex:1; min-width:0; background:none; border:0; outline:none; color:var(--text); font:700 14px 'Manrope',sans-serif; }
+    /* ── Att handla (ICA) ── */
+    .hlkort { display:flex; flex-direction:column; min-height:0; } .hlkort .kh .knapprad { display:flex; align-items:center; gap:6px; }
+    .hl-k { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; background:var(--yta2); color:var(--text); box-shadow:inset 0 0 0 1px var(--kant); transition:transform .3s var(--fjader); }
+    .hl-k:active { transform:scale(.9); } .hl-k.acc { background:linear-gradient(145deg, var(--acc2), var(--acc) 60%); color:var(--acc-ink); box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 8px 18px -8px var(--acc); }
+    .hl-lista { flex:1; min-height:0; overflow-y:auto; scrollbar-width:none; margin:0 -4px; padding:0 4px; } .hl-lista::-webkit-scrollbar { display:none; }
+    .hl-avd { display:flex; align-items:center; gap:6px; margin:12px 2px 4px; font-size:10.5px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); } .hl-avd:first-child { margin-top:2px; }
+    .hl-avd { justify-content:flex-start; text-align:left; } .hl-avd-ik { flex:none; width:13px; height:13px; display:grid; place-items:center; overflow:hidden; } .hl-avd-t { flex:1; min-width:0; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .hl-rad { display:flex; align-items:center; gap:12px; width:100%; padding:6px 4px; border-radius:14px; text-align:left; transition:background .2s, opacity .3s; }
+    .hl-rad:active { background:var(--yta2); }
+    .hl-bild { width:38px; height:38px; flex:none; border-radius:11px; display:grid; place-items:center; background:#fff center/contain no-repeat; box-shadow:inset 0 0 0 1px rgba(0,0,0,.06), 0 4px 10px -6px rgba(0,0,0,.4); }
+    .hl-bild.ik { background:color-mix(in srgb, var(--acc) 14%, var(--yta2)); color:var(--acc); box-shadow:inset 0 0 0 1px var(--kant); }
+    .hl-n { flex:1; min-width:0; } .hl-n b { display:block; font-size:14px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .hl-n small { display:block; font-size:11.5px; font-weight:700; color:var(--dim); }
+    .hl-erbj { display:inline-flex; align-items:center; gap:3px; margin-top:3px; padding:2px 7px 2px 5px; border-radius:999px; background:#E3000B; color:#fff; font-style:normal; font-size:10.5px; font-weight:800; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-shadow:0 4px 10px -5px rgba(227,0,11,.7); }
+    .hl-k.erbj { color:#E3000B; }
+    .hl-box { width:24px; height:24px; flex:none; border-radius:50%; display:grid; place-items:center; color:transparent; box-shadow:inset 0 0 0 1.8px color-mix(in srgb, var(--text) 25%, transparent); transition:all .35s var(--fjader); }
+    .hl-rad.klar { opacity:.5; } .hl-rad.klar b { text-decoration:line-through; } .hl-rad.klar .hl-box { background:var(--acc); color:var(--acc-ink); box-shadow:none; }
+    .hl-korg { display:flex; align-items:center; justify-content:space-between; margin:14px 2px 2px; font-size:10.5px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); }
+    .hl-korg span { display:flex; align-items:center; gap:6px; } .hl-korg button { font-size:12px; font-weight:800; letter-spacing:0; text-transform:none; color:var(--acc); }
+    .aura.intro .hl-rad { animation:skIn .5s cubic-bezier(.22,1,.36,1) both; animation-delay:calc(min(var(--i, 0), 12) * 35ms + .2s); }
+    /* Handla stort: egen hög kolumn på surfplattan */
+    .hl-fram { flex:none; display:none; margin:-2px 2px 10px; } .hl-fram-b { height:5px; border-radius:3px; background:var(--yta3); overflow:hidden; }
+    .hl-fram-b i { display:block; height:100%; border-radius:3px; background:linear-gradient(90deg, var(--acc2), var(--acc)); transition:width .6s var(--ease); }
+    .hl-fram span { display:block; margin-top:6px; font-size:11.5px; font-weight:800; color:var(--dim); } .hl-fram em { font-style:normal; color:#FF4B52; display:inline-flex; align-items:center; gap:2px; }
+    .hl-snabb { flex:none; display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--rad); }
+    .hl-snabb small { display:block; margin:0 2px 7px; font-size:10.5px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); }
+    .hl-chips { display:flex; flex-wrap:wrap; align-content:flex-start; gap:6px; max-height:70px; padding:1px; margin:-1px; overflow:hidden; }
+    @media (max-width:1199px) { .ib-fl button svg { display:none; } }
+    .hl-chips button { display:inline-flex; align-items:center; gap:4px; height:30px; box-sizing:border-box; padding:0 11px 0 8px; line-height:1; border-radius:999px; background:var(--yta2); box-shadow:inset 0 0 0 1px var(--kant); font-size:12.5px; font-weight:800; transition:transform .3s var(--fjader), opacity .3s; }
+    .hl-chips button svg { color:var(--acc); } .hl-chips button:active { transform:scale(.92); } .hl-chips button.lagd { opacity:.35; }
+    .hhlay.medhl > .hlkort { grid-row:span 2; }
+    .hhlay.medhl .hlkort .kh { flex-wrap:nowrap; } .hhlay.medhl .hlkort .kh .kh-t { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .hhlay.medhl .hlkort .kh-ik { display:none; } .hhlay.medhl .hlkort .kh .knapprad { margin-left:auto; flex-wrap:nowrap; }
+    .hhlay.medhl .hl-fram, .hhlay.medhl .hl-snabb { display:block; }
+    .hhlay.medhl .hl-rad { padding:8px 4px; } .hhlay.medhl .hl-bild { width:46px; height:46px; border-radius:13px; } .hhlay.medhl .hl-n b { font-size:15px; }
+    .hk-ib { display:flex; flex-direction:column; min-height:0; }
+    .ib-fl { flex:none; display:flex; gap:4px; padding:3px; margin:-2px 0 10px; border-radius:999px; background:var(--yta2); }
+    .ib-fl button { flex:1; min-width:0; display:flex; align-items:center; justify-content:center; gap:5px; padding:6px 4px; border-radius:999px; font-size:12px; font-weight:800; color:var(--dim); transition:all .3s var(--ease); white-space:nowrap; }
+    .hk-ib[data-f=tema] .ib-fl [data-v=tema], .hk-ib[data-f=batt] .ib-fl [data-v=batt] { background:var(--text); color:var(--bg); box-shadow:0 4px 12px -6px rgba(0,0,0,.5); }
+    .ib-in { flex:1; min-height:0; } .hk-ib[data-f=tema] .ib-batt, .hk-ib[data-f=batt] .ib-tema { display:none; }
+    .hk-ib .lankar { grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; } .hk-ib .lank { font-size:0; gap:0; justify-content:center; padding:8px 0; }
+    /* Hushållet: höga kort (spabad, handla) och ett brett sista kort när antalet är udda */
+    .hhlay > .hk-todo, .hhlay > .hk-hog { grid-row:span 2; } .hhlay > .hk-bred { grid-column:span 2; }
+    /* System: servern, utseende och batterier */
+    .syslay { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:var(--gap); }
+    .syslay.medsrv { grid-template-columns:minmax(0, 1.05fr) minmax(0, 1.1fr) minmax(0, 1fr); }
+    .syslay .temaval { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; } .syslay .tv { padding:12px; }
+    @media (min-width:1000px) and (min-height:580px) {
+      .sys-tema { display:flex; flex-direction:column; } .sys-tema .tema-slot { flex:1; min-height:0; display:flex; flex-direction:column; }
+      .syslay .temaval { flex:1; grid-auto-rows:minmax(0, 1fr); } .syslay .tv { display:flex; flex-direction:column; justify-content:flex-end; }
+      .syslay .tv-p { flex:1; height:auto; min-height:30px; max-height:120px; margin-bottom:10px; border-radius:12px; } .syslay .tv b { font-size:14px; } .syslay .tv small { font-size:11.5px; }
+    }
+    .sys-batt { display:flex; flex-direction:column; min-height:0; } .sys-batt-l { flex:1; min-height:0; } .sys-batt .lankar { margin-top:12px; }
+    .bat-lista { padding:2px 4px; } .bat-lista .bat { padding:9px 0; font-size:14px; }
+    .sys-srv .srv-ring, .sys-srv .srv-r { transform-origin:center top; }
+    @media not all and (min-width:1000px) and (min-height:580px) {
+      .syslay, .syslay.medsrv { display:flex; flex-direction:column; } .sys-batt-l { flex:none; }
+      .hhlay > .hk-bred { grid-column:auto; }
+    }
+    /* Kaffe och växter: bilden skalas alltid in helt i rutan (inte beskuren), med ett varmt respektive grönt sken bakom */
+    .hk-kaffe .hh-bild { background:radial-gradient(55% 50% at 50% 62%, color-mix(in srgb, var(--acc) 18%, transparent), transparent 72%), linear-gradient(180deg, var(--yta2), color-mix(in srgb, var(--yta2) 70%, transparent)); }
+    .hk-vaxt .hh-bild { background:radial-gradient(55% 55% at 50% 60%, rgba(120,190,110,.16), transparent 72%), linear-gradient(180deg, var(--yta2), color-mix(in srgb, var(--yta2) 70%, transparent)); }
+    .hk-kaffe .hh-bild::after, .hk-vaxt .hh-bild::after { content:''; position:absolute; left:12%; right:12%; bottom:9%; height:1px; background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 14%, transparent), transparent); }
+    @media (min-width:1000px) and (min-height:580px) {
+      .hk-kaffe .hh-bild > .produkt, .hk-vaxt .hh-bild > .produkt { position:absolute; left:6%; top:5%; width:88%; height:90%; max-width:none; max-height:none; }
+      .hk-kaffe .hh-bild > .produkt { top:3%; height:92%; }
+      .hk-vaxt .hh-bild { flex:1 1 0 !important; min-height:84px; margin-bottom:8px; } .hk-vaxt .vx { padding:5px 0; }
+    }
+    /* Butiken/kedjan i handlakortet, och flikar när det finns flera listor */
+    .hl-kedja { flex:none; display:inline-flex; align-items:center; justify-content:center; height:18px; padding:0 6px; border-radius:6px; background:var(--kb); color:var(--kt);
+      font:900 10.5px/1 Manrope, system-ui, sans-serif; letter-spacing:-.01em; font-style:italic; box-shadow:0 3px 8px -4px var(--kb); vertical-align:middle; }
+    .hl-kedja.tom { background:var(--yta3); color:var(--dim); box-shadow:none; padding:0 4px; } .hl-kedja.stor { height:22px; font-size:12.5px; padding:0 8px; }
+    .hl-butik { flex:none; display:flex; align-items:center; gap:8px; margin:-4px 2px 10px; min-width:0; }
+    .hl-butik span:last-child { min-width:0; font-size:12.5px; font-weight:800; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .hl-butiker { flex:none; display:flex; gap:6px; margin:-4px 0 10px; overflow-x:auto; scrollbar-width:none; } .hl-butiker::-webkit-scrollbar { display:none; }
+    .hl-butiker button { flex:none; display:flex; align-items:center; gap:7px; max-width:200px; padding:5px 10px 5px 6px; border-radius:999px; background:var(--yta2); box-shadow:inset 0 0 0 1px var(--kant);
+      font-size:12px; font-weight:800; color:var(--dim); transition:all .3s var(--ease); }
+    .hl-butiker button span:not(.hl-kedja) { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .hl-butiker button i { font-style:normal; min-width:18px; height:18px; padding:0 5px; border-radius:9px; display:grid; place-items:center; background:var(--yta3); color:var(--text); font-size:10.5px; }
+    .hl-butiker button.pa { background:var(--text); color:var(--bg); box-shadow:0 6px 16px -8px rgba(0,0,0,.6); } .hl-butiker button.pa i { background:var(--acc); color:var(--acc-ink); }
+    .hl-rad.vantar { opacity:.75; } .hl-rad.vantar .hl-n b::after { content:' · skickas'; font-size:11px; font-weight:700; color:var(--dim); }
+    .hl-snurr { width:14px; height:14px; border-radius:50%; border:2px solid color-mix(in srgb, var(--acc) 30%, transparent); border-top-color:var(--acc); animation:hlSnurr .8s linear infinite; }
+    @keyframes hlSnurr { to { transform:rotate(360deg); } }
+    /* ICA-etiketten: vita, feta kursiva versaler på ICA-rött */
+    .hl-kedja[style*="#E3000B"] { background:#E3000B; color:#fff; font-family:'Arial Black', 'Helvetica Neue', Manrope, system-ui, sans-serif; font-weight:900; font-style:italic;
+      letter-spacing:-.045em; padding:0 7px 0 6px; border-radius:5px; text-shadow:none; transform:skewX(-4deg); box-shadow:0 3px 9px -4px rgba(227,0,11,.8); }
+    /* Handla förstorat: hela sidan, listan i spalter */
+    .hlkort.stor { position:fixed; z-index:60; inset:14px; margin:0; padding:22px 26px 18px; overflow-y:auto; overscroll-behavior:contain; border-radius:28px;
+      box-shadow:0 0 0 100vmax rgba(0,0,0,.6), 0 40px 90px -30px rgba(0,0,0,.9); backdrop-filter:blur(30px) saturate(140%); -webkit-backdrop-filter:blur(30px) saturate(140%);
+      animation:hlStorIn .4s cubic-bezier(.22,1,.36,1) both; }
+    .aura.glas .hlkort.stor { background:linear-gradient(160deg, rgba(46,40,36,.97), rgba(16,15,18,.98)); }
+    .aura.hlstor-pa main { z-index:100; }
+    .aura.aurora .hlkort.stor { background:linear-gradient(160deg, rgba(26,36,58,.97), rgba(8,10,20,.98)); }
+    @keyframes hlStorIn { from { opacity:0; transform:scale(.97) translateY(10px); } }
+    .hlkort.stor > .kh .kh-t { font-size:13px; } .hlkort.stor > .kh .kh-ik { display:grid !important; }
+    .hlkort.stor .hl-fram, .hlkort.stor .hl-snabb { display:block; }
+    .hlkort.stor .hl-lista { flex:none; overflow:visible; min-height:auto; column-width:290px; column-gap:36px; column-rule:1px solid var(--rad); margin:0; padding:4px 0 0; }
+    .hlkort.stor .hl-avd { break-after:avoid; break-inside:avoid; margin-top:16px; font-size:11.5px; } .hlkort.stor .hl-avd:first-child { margin-top:0; }
+    .hlkort.stor .hl-rad, .hlkort.stor .hl-korg { break-inside:avoid; } .hlkort.stor .hl-rad { padding:9px 6px; }
+    .hlkort.stor .hl-bild { width:54px; height:54px; border-radius:15px; } .hlkort.stor .hl-n b { font-size:16.5px; } .hlkort.stor .hl-n small { font-size:12.5px; }
+    .hlkort.stor .hl-box { width:28px; height:28px; }
+    .hlkort.stor .hl-chips { max-height:none; } .hlkort.stor .hl-chips button { height:36px; font-size:14px; padding:0 14px 0 10px; }
+    .hlkort.stor .hl-snabb { margin-top:18px; }
+    @media not all and (min-width:1000px) and (min-height:580px) { .hlkort.stor { inset:6px; padding:18px 16px 16px; border-radius:24px; } .hlkort.stor .hl-bild { width:48px; height:48px; } }
+    @media (prefers-reduced-motion: reduce) { .hlkort.stor { animation:none; } }
+    /* Andra butikers erbjudanden på raden (t.ex. Lidl) */
+    .hl-erbj2 { background:var(--kb); color:var(--kt); box-shadow:0 4px 10px -5px var(--kb); margin-right:4px; } .hl-erbj2 b { font-weight:900; font-style:italic; margin-right:4px; letter-spacing:-.02em; }
+    /* Väderkort: tonar ut + Mer-knapp */
+    .vlay > .kort.rull-y.har-mer { -webkit-mask:linear-gradient(#000 calc(100% - 58px), rgba(0,0,0,.15)), linear-gradient(#000, #000) right 6px bottom 0 / 76px 30px no-repeat;
+      mask:linear-gradient(#000 calc(100% - 58px), rgba(0,0,0,.15)), linear-gradient(#000, #000) right 6px bottom 0 / 76px 30px no-repeat; }
+    .mer-knapp { position:sticky; bottom:-12px; display:flex; align-items:center; gap:1px; margin:4px -6px 0 auto; padding:3px 7px 3px 10px; font-size:11px !important; border-radius:999px; background:var(--text); color:var(--bg);
+      font-size:12px; font-weight:800; box-shadow:0 6px 16px -6px rgba(0,0,0,.6); z-index:2; }
+    /* Viloskärm */
+    .vilo { position:fixed; inset:0; z-index:500; background:#05070F; opacity:0; transition:opacity .6s ease; cursor:pointer; overflow:hidden; }
+    .vilo.syns { opacity:1; }
+    .vilo-bild { position:absolute; left:0; right:0; bottom:0; aspect-ratio:1000 / 380; -webkit-mask-image:linear-gradient(180deg, transparent, #000 34%); mask-image:linear-gradient(180deg, transparent, #000 34%); }
+    .vilo-bild svg { position:absolute; inset:0; width:100%; height:100%; }
+    .vilo-rad > span:not(.vilo-ik) { flex:1; min-width:0; text-align:left; } .vilo-el { display:inline-flex; align-items:flex-end; gap:2px; height:16px; margin-left:12px; vertical-align:-2px; opacity:.55; }
+    .vilo-el i { width:4px; border-radius:1px; background:rgba(255,255,255,.6); opacity:.7; } .vilo-rad em { font-style:normal; font-weight:600; opacity:.7; }
+    .vilo-ik { flex:none; width:22px; height:22px; display:grid; place-items:center; overflow:hidden; }
+    .vilo-skugga { position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,.35), transparent 45%), linear-gradient(90deg, rgba(0,0,0,.25), transparent 50%); }
+    .vilo.natt .vilo-skugga { background:rgba(0,0,0,.55); }
+    .vilo-in { position:absolute; left:6vw; top:7vh; color:#fff; transition:transform 2s ease; text-shadow:0 2px 20px rgba(0,0,0,.35); }
+    .vilo-tid { font-size:min(22vh, 15vw); font-weight:200; letter-spacing:-.05em; line-height:.9; font-variant-numeric:tabular-nums; }
+    .vilo-dat { margin:10px 0 18px 6px; font-size:22px; font-weight:700; opacity:.85; } .vilo-dat::first-letter { text-transform:uppercase; }
+    .vilo-rad { display:flex; align-items:center; gap:10px; margin:0 0 8px 6px; font-size:20px; font-weight:700; opacity:.92; }
+    .vilo-tips { position:absolute; right:28px; bottom:22px; font-size:13px; font-weight:700; color:rgba(255,255,255,.45); }
+    .vilo.natt .vilo-in { opacity:.6; } .vilo.natt .vilo-tips { display:none; }
+    /* Hälsa */
+    .sys-vanster { display:flex; flex-direction:column; gap:var(--gap); min-height:0; } .sys-vanster > .sys-srv { flex:none; } .sys-vanster > .sys-halsa { flex:1; min-height:140px; }
+    .hl-rader { display:grid; gap:6px; }
+    .hl-rub { margin:8px 2px 0; font-size:10.5px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); } .hl-rub:first-child { margin-top:0; }
+    .hl-okrad { display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:14px; background:color-mix(in srgb, var(--ok) 12%, transparent); color:var(--ok); font-size:12.5px; font-weight:800; }
+    .hl-ovr b { color:var(--dim); } .hl-ovr small { color:var(--dim) !important; }
+    .hl-r { display:grid; grid-template-columns:30px minmax(0, 1fr) auto; align-items:center; gap:10px; width:100%; padding:7px 10px 7px 7px; border-radius:14px; background:var(--yta2); text-align:left; }
+    .hl-r > span { width:30px; height:30px; border-radius:10px; display:grid; place-items:center; color:var(--hf); background:color-mix(in srgb, var(--hf) 15%, transparent); }
+    .hl-r b { font-size:13px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .hl-r small { font-size:11.5px; font-weight:800; color:var(--hf); white-space:nowrap; }
+    .hl-r:active { transform:scale(.98); }
+    /* Prickar i menyn */
+    .navk[data-prick]::after { content:''; position:absolute; top:7px; right:calc(50% - 15px); width:9px; height:9px; border-radius:50%; background:var(--pk); box-shadow:0 0 0 2px var(--bg), 0 0 10px var(--pk); z-index:2; animation:prickIn .5s cubic-bezier(.34,1.56,.64,1) both; }
+    .navk[data-prick="varn"] { --pk:var(--varn); } .navk[data-prick="fel"] { --pk:var(--fel); } .navk[data-prick="ok"] { --pk:var(--ok); } .navk[data-prick="info"] { --pk:var(--info); }
+    @keyframes prickIn { from { transform:scale(0); } }
+    @media not all and (min-width:1000px) and (min-height:580px) { .navk[data-prick]::after { top:5px; right:calc(50% - 13px); width:7px; height:7px; } }
+    /* Viloskärmens djur */
+    .aura.vilo-pa > :not(.vilo) { visibility:hidden; }
+    .vl-and { animation:vlAnd var(--t) ease-in-out infinite alternate; animation-delay:var(--d); }
+    @keyframes vlAnd { to { transform:translateX(-38px); } }
+    .vl-fagel { animation:vlFagel 160s linear infinite; animation-delay:-20s; }
+    @keyframes vlFagel { 0% { transform:translate(-80px, 0); } 28% { transform:translate(1120px, -46px); } 100% { transform:translate(1120px, -46px); } }
+    .vl-ving { animation:vlVing .5s ease-in-out infinite alternate; transform-box:fill-box; transform-origin:center; }
+    @keyframes vlVing { to { transform:scaleY(-.5); } }
+    .vl-betar { transform-box:view-box; animation:vlBetar 9s ease-in-out infinite; }
+    @keyframes vlBetar { 0%, 45%, 100% { transform:rotate(0); } 55%, 88% { transform:rotate(-42deg); } }
+    .vl-svans { transform-box:view-box; animation:vlSvans 4s ease-in-out infinite; } @keyframes vlSvans { 0%, 80%, 100% { transform:rotate(0); } 88% { transform:rotate(-25deg); } }
+    .vl-blink { transform-box:fill-box; transform-origin:center; animation:vlUgglaBlink 7s infinite; } @keyframes vlUgglaBlink { 0%, 93%, 100% { transform:scaleY(1); } 96% { transform:scaleY(.1); } }
+    .vl-alg { opacity:0; animation:vlAlg 420s linear infinite; animation-delay:var(--d); }
+    @keyframes vlAlg { 0% { transform:translateX(0); opacity:0; } 1.2% { opacity:1; } 31% { transform:translateX(-560px); opacity:1; } 32%, 100% { transform:translateX(-560px); opacity:0; } }
+    .vl-ben { transform-box:view-box; animation:vlBen 1.3s ease-in-out infinite alternate; } .vl-ben.b { animation-delay:-1.3s; }
+    @keyframes vlBen { from { transform:rotate(13deg); } to { transform:rotate(-13deg); } }
+    .vl-nick { transform-box:view-box; animation:vlNick 2.6s ease-in-out infinite alternate; } @keyframes vlNick { to { transform:rotate(-5deg); } }
+    .vl-hare { opacity:0; animation:vlHare 300s linear infinite; animation-delay:-40s; }
+    @keyframes vlHare { 0% { transform:translateX(0); opacity:0; } 1% { opacity:1; } 10% { transform:translateX(330px); opacity:1; } 11%, 100% { transform:translateX(330px); opacity:0; } }
+    .vl-hopp { animation:vlHopp .55s ease-in-out infinite alternate; } @keyframes vlHopp { to { transform:translateY(-7px); } }
+    .vl-eld { animation:vlEld var(--t) ease-in-out infinite alternate; animation-delay:var(--d); } @keyframes vlEld { from { opacity:.1; transform:translate(0, 0); } to { opacity:1; transform:translate(9px, -7px); } }
+    .vl-stjfall { opacity:0; animation:vlStjfall 41s ease-in infinite; animation-delay:-12s; }
+    @keyframes vlStjfall { 0%, 88% { opacity:0; transform:translate(0, 0); } 89.5% { opacity:1; } 94%, 100% { opacity:0; transform:translate(-190px, 82px); } }
+    @media (prefers-reduced-motion: reduce) { .vl-alg, .vl-fagel, .vl-hare, .vl-stjfall { display:none; } .vl-and, .vl-betar, .vl-ben, .vl-eld { animation:none; } }
+    /* Larmets snabbmeny */
+    .larm-meny-bak { position:fixed; inset:0; z-index:390; }
+    .larm-meny { position:fixed; z-index:400; width:236px; padding:8px; border-radius:22px; background:color-mix(in srgb, var(--yta) 92%, var(--bg)); border:1px solid var(--kant);
+      backdrop-filter:blur(24px) saturate(150%); -webkit-backdrop-filter:blur(24px) saturate(150%); box-shadow:0 24px 60px -20px rgba(0,0,0,.6); transform-origin:top right; animation:lmIn .28s cubic-bezier(.34,1.4,.64,1) both; }
+    .larm-meny.ut { animation:lmUt .18s ease both; } @keyframes lmIn { from { opacity:0; transform:scale(.9) translateY(-6px); } } @keyframes lmUt { to { opacity:0; transform:scale(.95) translateY(-4px); } }
+    .lm-topp { display:flex; align-items:center; gap:10px; padding:6px 8px 10px; } .lm-ik { width:30px; height:30px; display:grid; place-items:center; flex:none; }
+    .lm-topp b { display:block; font-size:14px; font-weight:800; } .lm-topp small { display:block; font-size:11.5px; font-weight:700; color:var(--dim); }
+    .lm-k { display:flex; align-items:center; gap:12px; width:100%; padding:11px 12px; border-radius:14px; font-size:14px; font-weight:800; text-align:left; transition:background .2s; }
+    .lm-k span { flex:1; } .lm-k:active { transform:scale(.98); } .lm-k:hover { background:var(--yta2); }
+    .lm-k.pa { background:color-mix(in srgb, var(--lf) 18%, transparent); color:var(--text); } .lm-k.pa > ha-icon:first-child { color:var(--lf); }
+    .lm-sak { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; margin-top:6px; padding:9px; border-top:1px solid var(--rad); font-size:12.5px; font-weight:800; color:var(--dim); }
     .rensa { font-size:12.5px; color:var(--svag); padding:6px 0; font-weight:800; }
-    .bat { display:grid; grid-template-columns:minmax(0, 1fr) 80px 44px; gap:12px; align-items:center; padding:7px 0; font-size:13.5px; font-weight:700; cursor:pointer; }
-    .bat span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .bat b { text-align:right; }
+    .bat { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:10px; align-items:center; padding:6px 0; font-size:13px; font-weight:700; cursor:pointer; border-top:1px solid var(--rad); }
+    .bat:first-child { border-top:0; }
+    .bat > span:first-child { overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.25; hyphens:auto; -webkit-hyphens:auto; }
+    .hhlay:is(.medspa, .medhl) [data-s=batterier].kort { padding:6px 12px; }
+    .bat-ik { position:relative; width:42px; height:21px; margin-right:4px; border-radius:7px; display:grid; place-items:center; box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--bc) 75%, transparent); }
+    .bat-ik::after { content:''; position:absolute; right:-4px; top:7px; width:3px; height:8px; border-radius:0 2px 2px 0; background:color-mix(in srgb, var(--bc) 75%, transparent); }
+    .bat-ik i { position:absolute; left:3px; top:3px; bottom:3px; width:calc((100% - 6px) * var(--p)); border-radius:4px; background:color-mix(in srgb, var(--bc) 50%, transparent); transition:width .6s var(--ease); }
+    .bat-ik b { position:relative; font-size:11px; font-weight:800; letter-spacing:-.02em; text-shadow:0 1px 2px rgba(0,0,0,.25); }
+    .bat.lag .bat-ik { animation:glod 1.6s ease-in-out infinite; }
     .lankar { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; flex:none; }
     .lank { display:flex; align-items:center; gap:10px; padding:9px; border-radius:16px; background:var(--yta2); font-size:12.5px; font-weight:800; transition:transform .3s var(--fjader); }
     .lank:active { transform:scale(.95); }
@@ -1424,7 +2051,11 @@ if (!window.Aura || window.Aura.v !== VER) {
     await A.tj('todo', 'add_item', { entity_id: id, item: t });
     A.todoUppd(id);
   };
-  A.elData = (k) => {
+  A.elData = (k) => { const s = S(k.el); if (!s) return null;
+    const d0 = new Date(), n = [k.el, s.last_updated, d0.getDate(), d0.getHours(), k.billig, k.dyr].join('|');
+    if (A._elC && A._elC.n === n) return A._elC.d;
+    const d = A.elDataRa(k); A._elC = { n, d }; return d; };
+  A.elDataRa = (k) => {
     const s = S(k.el);
     if (!s) return null;
     // Timpriserna kan ligga i olika attribut beroende på integration (Tibber, Tibber Prices, Nordpool …)
@@ -1900,10 +2531,29 @@ if (!window.Aura || window.Aura.v !== VER) {
     A.tj('light', 'turn_on', { entity_id: dim, brightness_pct: 15, transition: 3 });
     A.gnDim = setTimeout(slack, 30000); A.patchaAlla();
   };
+  // Jämnt utspridda stjärnor (samma platser varje gång)
+  const strö = (i, n) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+  A.gnFilm = () => {
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.getElementById('aura-gnfilm')?.remove();
+    const f = document.createElement('div'); f.id = 'aura-gnfilm';
+    let st = ''; for (let i = 0; i < 40; i++) st += `<i style="left:${(strö(i, 1) * 100).toFixed(1)}%;top:${(strö(i, 2) * 80).toFixed(1)}%;animation-delay:${(.3 + (i % 9) * .12).toFixed(2)}s"></i>`;
+    f.innerHTML = `<style>
+      #aura-gnfilm { position:fixed; inset:0; z-index:10001; display:grid; place-items:center; pointer-events:none; font-family:Manrope,system-ui,sans-serif; color:#EEF0FF;
+        background:radial-gradient(70% 60% at 50% 40%, #1A2258, #060818 70%); animation:gnfIn .9s ease both, gnfUt .9s ease 2.9s forwards; }
+      #aura-gnfilm > i { position:absolute; width:2px; height:2px; border-radius:50%; background:#fff; opacity:0; animation:gnfStj 1.6s ease-out both; }
+      #aura-gnfilm .gnf { text-align:center; } #aura-gnfilm .gnf-m { width:96px; height:96px; margin:0 auto 18px; color:#F6F2E4; filter:drop-shadow(0 0 30px rgba(190,205,255,.7)); animation:gnfMane 1.6s cubic-bezier(.22,1,.36,1) .2s both; }
+      #aura-gnfilm .gnf-m svg { width:100%; height:100%; } #aura-gnfilm .gn-s { display:none; }
+      #aura-gnfilm b { display:block; font-size:34px; font-weight:800; letter-spacing:-.03em; animation:gnfText 1s ease .7s both; } #aura-gnfilm small { display:block; margin-top:6px; font-size:15px; font-weight:600; opacity:.7; animation:gnfText 1s ease 1s both; }
+      @keyframes gnfIn { from { opacity:0; } } @keyframes gnfUt { to { opacity:0; } } @keyframes gnfStj { to { opacity:.9; } }
+      @keyframes gnfMane { from { transform:translateY(40px) rotate(-20deg); opacity:0; } } @keyframes gnfText { from { transform:translateY(10px); opacity:0; } }
+    </style>${st}<div class="gnf"><div class="gnf-m">${A.maneIk(96)}</div><b>God natt</b><small>Sov gott – allt släcks</small></div>`;
+    document.body.appendChild(f); setTimeout(() => f.remove(), 3900);
+  };
   // Fönstret där man väljer tid och vad som ska hända – och följer nedräkningen
   A.godnatt = (k) => {
     document.getElementById('aura-godnatt')?.remove();
-    const mork = k.tema !== 'ljus', noir = k.tema === 'noir';
+    const mork = !A.arLjus(k.tema), noir = /noir|glas|aurora/.test(k.tema);
     const T = noir ? { bg: '#141210', y2: '#1E1B17', tx: '#F5EFE6', dim: 'rgba(245,239,230,.6)' } : mork ? { bg: '#111427', y2: '#1A1E36', tx: '#EEF0FF', dim: 'rgba(238,240,255,.6)' }
       : { bg: '#FBF9F5', y2: '#F2EDE5', tx: '#1E1A15', dim: 'rgba(30,26,21,.58)' };
     const N = '#6B78D0', v = Object.assign({}, A.gnVal, { min: k.gn.min });
@@ -1912,7 +2562,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     const css = `<style>
       #aura-godnatt { position:fixed; inset:0; z-index:10000; display:grid; place-items:center; background:rgba(8,9,20,.5); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); font-family:Manrope,system-ui,sans-serif; color:${T.tx}; }
       #aura-godnatt * { box-sizing:border-box; } #aura-godnatt button { font:inherit; color:inherit; border:0; cursor:pointer; -webkit-tap-highlight-color:transparent; }
-      .gnp { width:min(410px, 94vw); max-height:90vh; overflow-y:auto; padding:22px; border-radius:32px; background:${T.bg}; box-shadow:0 40px 100px rgba(0,0,0,.4); animation:gnupp .45s cubic-bezier(.22,1,.36,1) both; scrollbar-width:none; }
+      .gnp { width:min(410px, 94vw); max-height:90vh; max-height:calc(100dvh - 24px); overflow-y:auto; padding:22px; border-radius:32px; background:${T.bg}; box-shadow:0 40px 100px rgba(0,0,0,.4); animation:gnupp .45s cubic-bezier(.22,1,.36,1) both; scrollbar-width:none; }
       @keyframes gnupp { from { transform:translateY(40px) scale(.97); opacity:0; } }
       @media (max-width:600px) { #aura-godnatt { place-items:end center; } .gnp { width:100vw; border-radius:32px 32px 0 0; padding-bottom:calc(22px + env(safe-area-inset-bottom, 0px)); } }
       .gnp-h { display:flex; align-items:center; gap:12px; margin-bottom:14px; } .gnp-h h2 { margin:0; font-size:21px; font-weight:800; letter-spacing:-.03em; } .gnp-h p { margin:2px 0 0; font-size:13px; color:${T.dim}; font-weight:600; }
@@ -1928,7 +2578,37 @@ if (!window.Aura || window.Aura.v !== VER) {
       .gnp-av { width:100%; margin-top:6px; padding:10px; font-weight:800; font-size:13.5px; background:none; color:${T.dim} !important; }
       .gnp-stor { text-align:center; padding:6px 0 8px; } .gnp-stor b { display:block; font-size:56px; font-weight:800; letter-spacing:-.04em; font-variant-numeric:tabular-nums; line-height:1.1; } .gnp-stor p { margin:4px 0 0; font-size:13.5px; color:${T.dim}; font-weight:600; }
       .gnp-not { margin:12px 0 0; font-size:12px; line-height:1.4; color:${T.dim}; font-weight:600; text-align:center; }
+      .gnh { position:relative; overflow:hidden; height:150px; margin-bottom:6px; padding:20px; border-radius:24px; display:flex; align-items:flex-end; color:#EEF0FF; isolation:isolate;
+        background:radial-gradient(90% 80% at 78% 18%, rgba(130,145,255,.35), transparent 60%), linear-gradient(170deg, #070B26, #172059 58%, #343A86); box-shadow:inset 0 0 0 1px rgba(150,165,255,.16); }
+      .gnh h2 { margin:0; font-size:24px; font-weight:800; letter-spacing:-.03em; text-shadow:0 2px 14px rgba(0,0,0,.4); } .gnh p { margin:3px 0 0; font-size:13px; font-weight:600; color:rgba(238,240,255,.75); }
+      .gnh-t { position:relative; z-index:2; }
+      .gnh-stj { position:absolute; width:2px; height:2px; border-radius:50%; background:#fff; animation:gnhBlink var(--t) ease-in-out var(--d) infinite alternate; z-index:-1; }
+      @keyframes gnhBlink { from { opacity:.15; } to { opacity:1; } }
+      .gnh-mane { position:absolute; right:30px; top:20px; width:58px; height:58px; color:#F6F2E4; z-index:0; animation:gnhUpp 1.4s cubic-bezier(.22,1,.36,1) both; filter:drop-shadow(0 0 18px rgba(200,210,255,.65)); }
+      .gnh-mane svg { width:100%; height:100%; display:block; overflow:visible; } .gnh-mane .gn-s { display:none; }
+      @keyframes gnhUpp { from { transform:translateY(46px) rotate(-14deg); opacity:0; } }
+      .gnh-fall { position:absolute; top:22px; left:40%; width:70px; height:1.5px; border-radius:2px; background:linear-gradient(90deg, transparent, #fff); opacity:0; transform:rotate(-24deg); animation:gnhFall 7s ease-in 2s infinite; z-index:-1; }
+      @keyframes gnhFall { 0% { opacity:0; transform:translate(0, 0) rotate(-24deg); } 3% { opacity:1; } 12%, 100% { opacity:0; transform:translate(-150px, 66px) rotate(-24deg); } }
+      .gnh-land { position:absolute; left:0; right:0; bottom:0; width:100%; height:62px; z-index:1; }
+      .gnh-land .fon { animation:gnhFon 4s ease-in-out infinite alternate; } @keyframes gnhFon { from { opacity:.75; } }
+      .gnh.slackt .gnh-land .fon { fill:#2A2F5A; animation:none; }
+      .gnp-tid { position:relative; background:${T.y2}; padding:4px; border-radius:18px; gap:2px !important; } .gnp-tid > button { position:relative; z-index:1; background:transparent !important; transition:color .3s; }
+      .gnp-tid > button.pa { color:#fff; } .gnp-tid > .glid { position:absolute; left:0; top:0; z-index:0; border-radius:14px; background:linear-gradient(145deg, #8E9BE8, ${N}); box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 8px 18px -8px ${N}; }
+      .gnp-vx { transition:background .3s; } .gnp-rad.nyss.pa .gnp-vx::after { animation:gnVxPa .4s cubic-bezier(.3,1.4,.5,1); } .gnp-rad.nyss:not(.pa) .gnp-vx::after { animation:gnVxAv .4s cubic-bezier(.3,1.4,.5,1); }
+      @keyframes gnVxPa { from { left:3px; } } @keyframes gnVxAv { from { left:21px; } }
+      .gnp-ok { box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 14px 30px -12px ${N}; transition:transform .3s; } .gnp-ok:active { transform:scale(.97); }
+      .gnp-bar { height:5px; margin:12px 8px 4px; border-radius:3px; background:color-mix(in srgb, ${T.tx} 12%, transparent); overflow:hidden; }
+      .gnp-bar i { display:block; height:100%; border-radius:3px; background:linear-gradient(90deg, #8E9BE8, ${N}); box-shadow:0 0 12px ${N}; transition:width .5s linear; }
+      .gn-ik { display:block; overflow:visible; } .gn-s { transform-box:fill-box; transform-origin:center; animation:gnBlink 2.8s ease-in-out infinite; } .gn-s.s2 { animation-delay:1.4s; }
+      @keyframes gnBlink { 0%, 100% { opacity:.2; transform:scale(.55); } 50% { opacity:1; transform:scale(1); } }
+      @media (prefers-reduced-motion: reduce) { #aura-godnatt * { animation:none !important; } }
     </style>`;
+    // Natthimmel: stjärnor, en måne som stiger, ett stjärnfall och kullar med ett hus där fönstren lyser
+    const himmel = (rubrik, text, slackt) => { let st = ''; for (let i = 0; i < 26; i++) st += `<i class="gnh-stj" style="left:${(strö(i, 3) * 100).toFixed(1)}%;top:${(strö(i, 4) * 62).toFixed(1)}%;--t:${(1.8 + (i % 5) * .6).toFixed(1)}s;--d:${(-(i % 7) * .4).toFixed(1)}s;${i % 4 ? '' : 'width:3px;height:3px;'}"></i>`;
+      return `<div class="gnh ${slackt ? 'slackt' : ''}">${st}<i class="gnh-fall"></i><span class="gnh-mane">${A.maneIk(58)}</span>
+        <svg class="gnh-land" viewBox="0 0 400 62" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40 C70 22 140 30 210 38 S330 26 400 34 V62 H0Z" fill="#11163C"/><path d="M0 52 C90 40 170 48 250 52 S350 44 400 48 V62 H0Z" fill="#0A0E28"/>
+          <g transform="translate(300 24)"><rect x="0" y="12" width="30" height="12" fill="#1B2048"/><rect x="9" y="2" width="30" height="10" fill="#262C5E"/><rect class="fon" x="3" y="15" width="18" height="7" fill="#FFCF7A"/><rect class="fon" x="13" y="5" width="22" height="4" fill="#FFD994"/><rect x="-4" y="23.5" width="46" height="1.4" fill="#0A0E28"/></g></svg>
+        <div class="gnh-t"><h2>${rubrik}</h2><p>${text}</p></div></div>`; };
     const kl = (t) => hm(new Date(t));
     const rita = () => {
       const L = A.gnLage(k);
@@ -1936,9 +2616,8 @@ if (!window.Aura || window.Aura.v !== VER) {
       if (L) {
         v.igang = true;
         const vad = [A.allaLampor(k).some(id => A.ljus(id).on) && 'Lamporna', A.gnVal.tv && A.kvallTv(k).length && 'tv:n'].filter(Boolean).join(' och ') || 'Allt';
-        m.innerHTML = css + `<div class="gnp"><div class="gnp-h"><span class="gnp-m">${ik(L.slacker ? 'mdi:lightbulb-off-outline' : 'mdi:timer-sand', 24)}</span>
-          <div><h2>${L.slacker ? 'Släcker nu' : 'God natt-läge på'}</h2><p>${L.slacker ? 'Ljuset är dimmat – släcks strax' : `Släcks kl ${kl(L.slut)}`}</p></div></div>
-          ${L.slut ? `<div class="gnp-stor"><b data-gn-ned="${L.slut}">${mmss(Math.max(0, (L.slut - Date.now()) / 1000))}</b><p>${vad} släcks${A.gnVal.larm && A.gnLarm(k) ? ' och larmet slås på natt' : ''}</p></div>
+        m.innerHTML = css + `<div class="gnp">${himmel(L.slacker ? 'Släcker nu' : 'God natt-läge på', L.slacker ? 'Ljuset är dimmat – släcks strax' : `Släcks kl ${kl(L.slut)}`, L.slacker)}
+          ${L.slut ? `<div class="gnp-stor"><b data-gn-ned="${L.slut}">${mmss(Math.max(0, (L.slut - Date.now()) / 1000))}</b>${L.tot ? `<div class="gnp-bar"><i data-gn-bar="${L.slut}" data-tot="${L.tot}" style="width:${(100 * Math.max(0, Math.min(1, 1 - (L.slut - Date.now()) / 1000 / L.tot))).toFixed(1)}%"></i></div>` : ''}<p>${vad} släcks${A.gnVal.larm && A.gnLarm(k) ? ' och larmet slås på natt' : ''}</p></div>
           <div class="gnp-k"><button data-g="mer">+5 min</button><button data-g="nu">Släck nu</button></div>` : ''}
           <div class="gnp-k"><button class="av" data-g="avbryt">Avbryt</button><button data-g="stang">Stäng</button></div></div>`;
         return;
@@ -1946,15 +2625,17 @@ if (!window.Aura || window.Aura.v !== VER) {
       const tanda = A.allaLampor(k).filter(id => A.ljus(id).on).length, tvPa = A.kvallTv(k), tv = A.gnTv(k), larm = A.gnLarm(k);
       const val = [['tv', 'mdi:television', 'Stäng av tv:n', tvPa.length ? `${tvPa.map(id => namn(id)).join(' och ')} är på` : 'Om den är på', tv.length],
         ['dimma', 'mdi:brightness-6', 'Dimma först', 'Ljuset sänks en halv minut innan', true], ['larm', 'mdi:shield-moon', 'Larma natt', 'Skalskyddet slås på', !!larm]].filter(x => x[4]);
-      m.innerHTML = css + `<div class="gnp"><div class="gnp-h"><span class="gnp-m">${ik('mdi:weather-night', 24)}</span><div><h2>God natt</h2>
-          <p>${tanda ? `${tanda} ${tanda === 1 ? 'lampa är tänd' : 'lampor är tända'}` : 'Allt är redan släckt'}</p></div></div>
+      m.innerHTML = css + `<div class="gnp">${himmel('God natt', tanda ? `${tanda} ${tanda === 1 ? 'lampa är tänd' : 'lampor är tända'}` : 'Allt är redan släckt', !tanda)}
         <small class="l">Släck om</small><div class="gnp-tid">${[0, 2, 5, 10, 15].map(x => `<button class="${x === v.min ? 'pa' : ''}" data-g="min" data-v="${x}">${x ? x + ' min' : 'Nu'}</button>`).join('')}</div>
         <small class="l">Det här händer</small>
         <div class="gnp-rad pa" style="cursor:default">${ik('mdi:lightbulb-group-outline', 20)}<span>Släck alla lampor<i>Och uttagen i rummen</i></span></div>
-        ${val.map(([id, ikon, t, u]) => `<button class="gnp-rad ${v[id] ? 'pa' : ''}" data-g="val" data-v="${id}">${ik(ikon, 20)}<span>${t}<i>${esc(u)}</i></span><em class="gnp-vx"></em></button>`).join('')}
+        ${val.map(([id, ikon, t, u]) => `<button class="gnp-rad ${v[id] ? 'pa' : ''} ${v._nyss === id ? 'nyss' : ''}" data-g="val" data-v="${id}">${ik(ikon, 20)}<span>${t}<i>${esc(u)}</i></span><em class="gnp-vx"></em></button>`).join('')}
         <button class="gnp-ok" data-g="ok">${v.min ? `Släck om ${v.min} min · kl ${kl(Date.now() + v.min * 6e4)}` : 'Släck nu'}</button><button class="gnp-av" data-g="stang">Avbryt</button>
         ${A.gnHa(k) ? '' : '<p class="gnp-not">Den här skärmen räknar ner – låt den vara på tills det släcks.</p>'}</div>`;
     };
+    const rita0 = rita, forsta = { v: true };
+    const ritaOm = () => { rita0(); const c = m.querySelector('.gnp-tid'); if (c) A.glidEl(c, c.querySelector(':scope > button.pa'), 'gnp-tid');
+      if (!forsta.v) m.querySelectorAll('.gnh-mane, .gnp').forEach(x => x.style.animation = 'none'); forsta.v = false; v._nyss = ''; };
     const stang = () => { clearInterval(m._t); m.style.transition = 'opacity .2s'; m.style.opacity = '0'; setTimeout(() => m.remove(), 200); };
     m.addEventListener('click', (e) => {
       if (e.target === m) return stang();
@@ -1962,20 +2643,21 @@ if (!window.Aura || window.Aura.v !== VER) {
       const a = b.dataset.g; A.vibb(6);
       if (a === 'stang') return stang();
       if (a === 'min') v.min = +b.dataset.v;
-      if (a === 'val') v[b.dataset.v] = !v[b.dataset.v];
-      if (a === 'ok') { A.gnStarta(k, v.min, { tv: v.tv, dimma: v.dimma, larm: v.larm }); if (!v.min) return stang(); rita(); return setTimeout(rita, 700); }
+      if (a === 'val') { v[b.dataset.v] = !v[b.dataset.v]; v._nyss = b.dataset.v; }
+      if (a === 'ok') { A.gnStarta(k, v.min, { tv: v.tv, dimma: v.dimma, larm: v.larm }); if (!v.min) { stang(); return A.gnFilm(); } ritaOm(); return setTimeout(ritaOm, 700); }
       if (a === 'mer') A.gnMer(k);
-      if (a === 'nu') { A.gnNu(k); return stang(); }
+      if (a === 'nu') { A.gnNu(k); stang(); return A.gnFilm(); }
       if (a === 'avbryt') { A.gnAvbryt(k); A.meddela('Avbrutet – inget släcks'); return stang(); }
-      rita();
+      ritaOm();
     });
-    rita(); document.body.appendChild(m);
+    delete A._glid['gnp-tid']; document.body.appendChild(m); ritaOm();
     let senast = '';
     m._t = setInterval(() => {
       if (!m.isConnected) return clearInterval(m._t);
       const L = A.gnLage(k), nyckel = L ? `${L.slut || 's'}` : v.igang ? 'slut' : '';
-      if (nyckel !== senast && v.igang) rita(); senast = nyckel;
+      if (nyckel !== senast && v.igang) ritaOm(); senast = nyckel;
       m.querySelectorAll('[data-gn-ned]').forEach(n => { n.textContent = mmss(Math.max(0, (+n.dataset.gnNed - Date.now()) / 1000)); });
+      m.querySelectorAll('[data-gn-bar]').forEach(n => { n.style.width = (100 * Math.max(0, Math.min(1, 1 - (+n.dataset.gnBar - Date.now()) / 1000 / +n.dataset.tot))).toFixed(1) + '%'; });
     }, 500);
   };
   A.morgonTand = minne('morgon') || ''; A.morgonKaffeKlar = minne('morgonkaffe') || '';
@@ -2005,10 +2687,12 @@ if (!window.Aura || window.Aura.v !== VER) {
   const R = A.S;
   const rumNu = (k) => A.rum === 'oversikt' ? null : k.rum[+A.rum] || null;
 
+  A.maneIk = (px) => `<svg class="gn-ik" viewBox="0 0 24 24" width="${px}" height="${px}" aria-hidden="true"><path class="gn-mane" d="M14.6 3.4a8.6 8.6 0 1 0 6.1 13.9 7.2 7.2 0 0 1-6.1-13.9z" fill="currentColor"/>
+    <path class="gn-s s1" d="M19.2 2.6l.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5z" fill="currentColor"/><path class="gn-s s2" d="M21.6 9l.32.86.86.32-.86.32-.32.86-.32-.86-.86-.32.86-.32z" fill="currentColor"/></svg>`;
   R.gnknapp = (_, k) => {
     const L = A.gnLage(k), h = new Date().getHours();
     return `<button class="gnk-o ${L ? 'pa' : h >= 21 || h < 4 ? 'kvall' : ''}" data-a="godnatt" aria-label="God natt">${L && L.slut ? `<svg viewBox="0 0 100 100"><circle class="gnk-b" cx="50" cy="50" r="46"/>
-      <circle class="gnk-c" cx="50" cy="50" r="46" style="stroke-dasharray:${CIRK.toFixed(1)}" data-ned-c="${L.slut}" data-tot="${L.tot}"/></svg>` : ''}${ik(L && L.slacker ? 'mdi:lightbulb-off-outline' : 'mdi:weather-night', 22)}</button>
+      <circle class="gnk-c" cx="50" cy="50" r="46" style="stroke-dasharray:${CIRK.toFixed(1)}" data-ned-c="${L.slut}" data-tot="${L.tot}"/></svg>` : ''}${L && L.slacker ? ik('mdi:lightbulb-off-outline', 22) : L ? ik('mdi:timer-sand', 21) : A.maneIk(24)}</button>
       <span class="gnk-t">${L ? L.slut ? `<b data-ned="${L.slut}"></b>` : 'Släcker' : 'God natt'}</span>`;
   };
   R.topp = (_, k) => {
@@ -2020,15 +2704,19 @@ if (!window.Aura || window.Aura.v !== VER) {
     let larm = '';
     if (L) {
       const s = L.state, pa = s.startsWith('armed'), t = s === 'triggered';
-      larm = `<button class="chip ${t ? 'fel' : pa ? 'ok' : 'varn'}" data-a="sida" data-v="sakerhet"><span class="chip-ik">${ik(t ? 'mdi:alarm-light' : pa ? 'mdi:lock' : 'mdi:lock-open-variant-outline', 16)}</span><span class="txt">${t ? 'LARMET GÅR' : pa ? 'Hemmet är säkrat' : 'Larmet är av'}</span></button>`;
+      larm = `<button class="chip ${t ? 'fel' : pa ? 'ok' : 'varn'}" ${A.sida === 'sakerhet' || t ? 'data-a="sida" data-v="sakerhet"' : 'data-a="larmmeny"'}><span class="chip-ik">${ik(t ? 'mdi:alarm-light' : pa ? 'mdi:lock' : 'mdi:lock-open-variant-outline', 16)}</span><span class="txt">${t ? 'LARMET GÅR' : pa ? 'Hemmet är säkrat' : 'Larmet är av'}</span></button>`;
     }
     const w = S(k.vader), natt = S('sun.sun') && S('sun.sun').state === 'below_horizon';
-    const vad = w && A.sida !== 'vader' ? `<button class="chip" data-a="sida" data-v="vader"><span class="chip-ik">${A.vikon(w.state, 24, natt)}</span>${w.attributes.temperature != null ? Math.round(w.attributes.temperature) + '°' : ''}</button>` : '';
+    const vad = w && A.sida !== 'vader' ? (() => { const dag = A.prognos(k.vader, 'daily')[0] || {}, t = w.attributes.temperature, c = w.state;
+      const ton = natt && /clear|sunny|partly/.test(c) ? '#8C9BFF' : /sunny|clear/.test(c) ? '#F5B94A' : /rain|pour|lightning/.test(c) ? '#5FA8FF' : /snow|hail/.test(c) ? '#CFE4FF' : /partly/.test(c) ? '#F0C978' : '#A9B2C2';
+      return `<button class="chip vtopp" data-a="sida" data-v="vader" style="--vt:${ton}"><span class="vtopp-ik">${A.vikon(c, 34, natt)}</span>
+        <span class="vtopp-t"><b>${t != null ? Math.round(t) : '–'}<sup>°</sup></b><small>${esc(A.vtext(c))}</small></span>
+        ${dag.temperature != null ? `<span class="vtopp-hl"><i>${ik('mdi:arrow-up-thin', 12)}${Math.round(dag.temperature)}°</i><i>${ik('mdi:arrow-down-thin', 12)}${dag.templow != null ? Math.round(dag.templow) + '°' : '–'}</i></span>` : ''}</button>`; })() : '';
     const flikar = A.sida === 'hem' ? `<div class="flikar"><button class="flik ${A.rum === 'oversikt' ? 'pa' : ''}" data-a="rum" data-v="oversikt">Översikt</button>
       ${k.rum.map((r, i) => `<button class="flik ${String(A.rum) === String(i) ? 'pa' : ''}" data-a="rum" data-v="${i}">${esc(r.namn)}</button>`).join('')}</div>` : '';
     return `<div class="topp-v"><div class="topp-ey">${A.sida === 'hem' ? forsta(d.toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' })) : hals}</div>
-      <h1>${A.sida === 'hem' ? `${hals}${anv ? `<span class="topp-namn">, ${esc(anv)}</span>` : ''}` : sida[3]}</h1></div>${flikar}
-      <div class="topp-h">${k.gn ? (() => { const L = A.gnLage(k); return `<button class="chip gnchip ${L ? 'pa' : ''}" data-a="godnatt" aria-label="God natt"><span class="chip-ik">${ik(L ? 'mdi:timer-sand' : 'mdi:weather-night', 18)}</span>${L && L.slut ? `<b data-ned="${L.slut}"></b>` : ''}</button>`; })() : ''}${larm}${vad}<span class="klocka" data-tick="klocka"></span></div>`;
+      <h1>${A.sida === 'hem' ? hals : sida[3]}</h1></div>${flikar}
+      <div class="topp-h">${k.gn ? (() => { const L = A.gnLage(k); return `<button class="chip gnchip ${L ? 'pa' : ''}" data-a="godnatt" aria-label="God natt"><span class="chip-ik">${L ? ik('mdi:timer-sand', 18) : A.maneIk(20)}</span>${L && L.slut ? `<b data-ned="${L.slut}"></b>` : ''}</button>`; })() : ''}${larm}${vad}<span class="klocka" data-tick="klocka"></span></div>`;
   };
 
   // Provar bilder i bakgrunden – saknas en bild visas mönstret i stället för en svart ruta
@@ -2047,17 +2735,28 @@ if (!window.Aura || window.Aura.v !== VER) {
       chips.push(`${ik('mdi:lightbulb-outline', 15)}${on} av ${L.length} tända`);
       if (L.length) tgl = `<button class="vxl ${on ? 'pa' : ''}" data-a="rumtgl" data-i="${A.rum}" aria-label="Tänd eller släck rummet"></button>`;
     } else {
-      const t = tal(k.inne), alla = A.allaLampor(k), on = alla.filter(id => A.ljus(id).on).length, el = k.el && A.elData(k);
-      if (t != null) chips.push(`${ik('mdi:home-thermometer-outline', 15)}${grad(t)}°C inne`);
-      chips.push(`${ik('mdi:lightbulb-outline', 15)}${on} lampor tända`);
-      if (el && el.nu != null) chips.push(`${ik('mdi:lightning-bolt', 15)}${kr(el.nu)} kr/kWh`);
+      // Översikten: dagens viktigaste som inte syns i korten runt omkring – nästa händelse, bussen, handlingslistan, solen
+      const nu = new Date(), h = nu.getHours(), lank = 'data-a="sida" data-v="hushall"';
+      const kids = (k.kalendrar.length ? k.kalendrar : Object.keys(A.hass.states).filter(id => id.startsWith('calendar.'))).filter(id => S(id));
+      if (kids.length) { A.hamtaKal(kids); const c = A.kal[kids.join(',')], l = (c && c.lista) || [], imorgon = new Date(+nu + 864e5).toDateString();
+        const nyttig = (e) => !/^vecka\s*\d+/i.test(e.titel || '');
+        const e = l.find(e => !e.heldag && new Date(e.slut) > nu && nyttig(e)) || l.find(e => e.heldag && nyttig(e) && new Date(e.start + 'T23:59') >= nu);
+        if (e) { const st = new Date(e.heldag ? e.start + 'T00:00' : e.start), pagar = !e.heldag && st <= nu, dag = st.toDateString();
+          if (dag === nu.toDateString() || dag === imorgon) chips.push([`${ik('mdi:calendar-blank-outline', 15)}${pagar ? 'Nu: ' : dag === imorgon ? 'Imorgon ' : ''}${e.heldag || pagar ? '' : hm(st) + ' '}${esc(e.titel)}`, lank]); } }
+      if (k.buss) { const d = A.bussData(k), n = d && d.avg[0]; if (n) { const min = Math.round((n.t - Date.now()) / 6e4), ga = d.gang ? min - d.gang : null;
+        if (min >= 0 && min <= 60) chips.push([`${ik('mdi:bus', 15)}${ga != null && ga >= 0 && ga <= 15 ? `Gå om ${ga} min` : `${d.linje ? 'Buss ' + esc(d.linje) + ' ' : 'Bussen '}om ${min} min`}`, lank]); } }
+      if (k.handla) { const id = A.hlId(k); A.hamtaTodo(id); const n = (A.todo[id] || []).filter(x => x.status !== 'completed').length;
+        if (n) chips.push([`${ik('mdi:cart-outline', 15)}${n} att handla`, lank]); }
+      const sa = (S('sun.sun') || {}).attributes || {}, upp = sa.next_rising && new Date(sa.next_rising), ner = sa.next_setting && new Date(sa.next_setting);
+      if (chips.length < 3) { if ((h >= 20 || h < 5) && upp) chips.push([`${ik('mdi:weather-sunset-up', 15)}Soluppgång ${hm(upp)}`, 'data-a="sida" data-v="vader"']);
+        else if (ner && ner - nu < 12 * 36e5 && ner > nu) chips.push([`${ik('mdi:weather-sunset-down', 15)}Solnedgång ${hm(ner)}`, 'data-a="sida" data-v="vader"']); }
       const sol = A.solData(k);
       if (sol && sol.kw > 0.05) chips.push(`${ik('mdi:solar-power-variant', 15)}${kr(sol.kw, 1)} kW sol`);
       if (sol && sol.batt && sol.batt.soc != null) chips.push(`${ik(sol.batt.laddar ? 'mdi:battery-charging-outline' : 'mdi:home-battery-outline', 15)}${Math.round(sol.batt.soc)} %`);
     }
     return `<div class="hero-utan">${ik(r ? r.ikon : 'mdi:home-variant', 240)}</div>${bild ? `<div class="hero-bild" style="background-image:url('${esc(bild)}')"></div>` : ''}
       ${tgl || fel ? `<div class="hero-topp">${fel ? `<button class="hero-fel" data-a="diagnos">${ik('mdi:image-broken-variant', 15)}Bilden hittas inte</button>` : ''}${tgl}</div>` : ''}
-      <div class="hero-in"><div class="hero-namn">${esc(r ? r.namn : k.namn)}</div><div class="hero-chips">${chips.map(c => `<span class="hc">${c}</span>`).join('')}</div></div>`;
+      <div class="hero-in"><div class="hero-namn">${esc(r ? r.namn : k.namn)}</div><div class="hero-chips">${chips.slice(0, 4).map(c => Array.isArray(c) ? `<button class="hc" ${c[1]}>${c[0]}</button>` : `<span class="hc">${c}</span>`).join('')}</div></div>`;
   };
 
   const enhet = (o) => `<div class="enh ${o.pa ? 'pa' : ''} ${o.dim ? 'dim' : ''} ${o.av ? 'av' : ''} ${o.foto ? 'foto' : ''}" ${o.attr || ''} style="--c:${o.c || '255,190,110'};--fyll:${o.fyll || 0}%">
@@ -2165,11 +2864,12 @@ if (!window.Aura || window.Aura.v !== VER) {
       const vmin = Math.min(...v), vmax = Math.max(...v), imin = v.indexOf(vmin), imax = v.indexOf(vmax), sist = pts[pts.length - 1];
       const mid = new Date(); mid.setHours(0, 0, 0, 0); const xm = X(+mid);
       graf = `<div class="kl-graf"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-          <defs><linearGradient id="a-klf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".45"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+          <defs><linearGradient id="a-klf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".5"/><stop offset=".7" stop-color="${col}" stop-opacity=".08"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
           <rect x="0" y="${y(23).toFixed(1)}" width="${W}" height="${(y(20) - y(23)).toFixed(1)}" fill="var(--ok)" opacity=".09"/>
           <path d="M0 ${y(23).toFixed(1)}H${W}M0 ${y(20).toFixed(1)}H${W}" stroke="var(--ok)" stroke-opacity=".28" stroke-dasharray="2 4" vector-effect="non-scaling-stroke"/>
           ${xm > 4 && xm < W - 4 ? `<path d="M${xm.toFixed(1)} 0V${H}" stroke="var(--rad)" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>` : ''}
           <path d="${d} L${sist[0].toFixed(1)} ${H} L${pts[0][0].toFixed(1)} ${H} Z" fill="url(#a-klf)"/>
+          <path d="${d}" fill="none" stroke="${col}" stroke-width="7" stroke-opacity=".16" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
           <path d="${d}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
         <i class="kl-pkt" style="left:${(sist[0] / W * 100).toFixed(1)}%;top:${(sist[1] / H * 100).toFixed(1)}%;--kf:${col}"></i>
         <span class="kl-band" style="top:${(y(23) / H * 100).toFixed(1)}%">20–23°</span></div>
@@ -2177,28 +2877,35 @@ if (!window.Aura || window.Aura.v !== VER) {
     }
     return `<div class="kl-bg" style="--kf:${col}"></div>` + kh('mdi:home-thermometer-outline', 'Klimat', `<span class="pill ${t < 19 ? '' : t <= 23 ? 'ok' : 'varn'}">${kansla}</span>`) + `
       <div class="kl-topp"><div class="kl-temp" style="--kf:${col}">${grad(t)}<sup>°</sup></div>
-        <div class="kl-info"><b>${esc(r ? r.namn : 'Inne')}</b>${trendHtml}${f != null ? `<span class="kl-fukt" title="${fuktTxt}">${ik('mdi:water-outline', 14)}${Math.round(f)} % fukt</span>` : ''}</div></div>
+        <div class="kl-info"><b>${esc(r ? r.namn : 'Inne')}</b>${trendHtml}${f != null ? `<span class="kl-fukt" title="${fuktTxt}"><svg class="kl-ring" viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><circle cx="10" cy="10" r="7.5" pathLength="100"/><circle class="kl-ring-v" cx="10" cy="10" r="7.5" pathLength="100" stroke-dasharray="${Math.max(0, Math.min(100, f)).toFixed(0)} 100"/></svg>${Math.round(f)} % fukt</span>` : ''}</div></div>
       ${graf}
-      ${andra.length ? `<div class="kl-rum">${andra.map(x => { const tv = tal(x.temp); return `<button data-a="rum" data-v="${k.rum.indexOf(x)}"><i style="background:${tempFarg(tv)}"></i>${esc(x.namn)}<b>${grad(tv)}°</b></button>`; }).join('')}</div>` : ''}`;
+      ${andra.length ? `<div class="kl-rum">${andra.map(x => { const tv = tal(x.temp); return `<button data-a="rum" data-v="${k.rum.indexOf(x)}"><i style="--c:${tempFarg(tv)}"></i>${esc(x.namn)}<b>${grad(tv)}°</b></button>`; }).join('')}</div>` : ''}`;
   };
 
+  const FSIK = [[/larm/i, 'mdi:shield-alert-outline'], [/god ?natt|natt/i, 'mdi:weather-night'], [/borta|ingen är hemma/i, 'mdi:home-export-outline'], [/^el|elpris|billig|dyr/i, 'mdi:lightning-bolt-outline'],
+    [/kaffe/i, 'mdi:coffee-outline'], [/morgon/i, 'mdi:weather-sunset-up'], [/gardin|mörkt/i, 'mdi:curtains'], [/öppe|oppen|fönster|dörr/i, 'mdi:door-open'], [/smhi|varning|storm|regn/i, 'mdi:weather-lightning-rainy'],
+    [/städ|stada/i, 'mdi:robot-vacuum'], [/växt|vaxt|vattna/i, 'mdi:sprout-outline'], [/varva|mys|kväll|kvall/i, 'mdi:sofa-outline'], [/ljuset/i, 'mdi:white-balance-sunny']];
   R.forslag = (_, k) => {
     const lst = A.forslagLista(k), f = lst[0] || A.forslag(k);
-    return kh('mdi:creation-outline', 'Smart förslag', lst.length > 1 ? `<span class="forslag-n">1 av ${lst.length}</span>` : '') + `<div class="forslag-t">${esc(f.t)}</div><div class="forslag-s">${f.sHtml || esc(f.s)}</div>
-      <div class="forslag-k">${f.knapp ? `<button class="knapp" ${f.a}>${esc(f.knapp)}</button>` : ''}${f.nyckel ? `<button class="knapp forslag-ign" data-a="ignorera" data-v="${esc(f.nyckel)}">${ik('mdi:close', 16)}Ignorera</button>` : ''}</div>`;
+    const nyc = (f.nyckel || '').split(':')[0], sym = (FSIK.find(([r]) => r.test(nyc) || r.test(f.t)) || [0, 'mdi:creation-outline'])[1];
+    // Byts förslaget tonar den nya texten in (i 2 s, så att andra uppdateringar inte avbryter)
+    if (A._fsT !== undefined && A._fsT !== f.t) A._fsN = Date.now(); A._fsT = f.t; const nytt = Date.now() - (A._fsN || 0) < 2000;
+    const prickar = lst.length > 1 ? `<span class="fs-prickar" aria-label="1 av ${lst.length}">${lst.slice(0, 6).map((_, i) => `<i class="${i ? '' : 'pa'}"></i>`).join('')}</span>` : '';
+    return `<span class="fs-sym">${ik(sym, 116)}</span>` + kh('mdi:creation-outline', 'Smart förslag', prickar) + `<div class="fs-inne ${nytt ? 'nytt' : ''}"><div class="forslag-t">${esc(f.t)}</div><div class="forslag-s fs-rull"><div>${f.sHtml || esc(f.s)}</div></div>
+      <div class="forslag-k">${f.knapp ? `<button class="knapp" ${f.a}>${esc(f.knapp)}</button>` : ''}${f.nyckel ? `<button class="knapp forslag-ign" data-a="ignorera" data-v="${esc(f.nyckel)}">${ik('mdi:close', 16)}Ignorera</button>` : ''}</div></div>`;
   };
 
   R.mediamini = (_, k) => {
     const id = A.valdSpelare(k), s = S(id);
     if (!s) return kh('mdi:music-note-outline', 'Spelas nu') + tom('Ingen mediaspelare', 'mdi:speaker-off');
     const a = s.attributes, spelar = s.state === 'playing', bild = A.mpBild(id);
-    return kh('mdi:music-note-outline', 'Spelas nu', spelar ? '<span class="eq"><i></i><i></i><i></i></span>' : '') + `<div class="mm">
+    return (bild ? `<div class="mm-bg ${spelar ? 'pa' : ''}" style="background-image:url('${esc(bild)}')"></div>` : '') + kh('mdi:music-note-outline', 'Spelas nu', spelar ? '<span class="eq"><i></i><i></i><i></i></span>' : '') + `<div class="mm ${spelar ? 'spelar' : ''}">
       <div class="mm-topp" data-a="sida" data-v="media" style="cursor:pointer"><div class="mm-bild" ${bild ? `style="background-image:url('${esc(bild)}')"` : ''}>${bild ? '' : ik('mdi:music-note', 22)}</div>
-        <div style="min-width:0"><div class="mm-titel">${esc(a.media_title || 'Ingenting spelas')}</div><div class="mm-sub">${esc(a.media_artist || namn(id))}</div></div></div>
+        <div style="min-width:0;flex:1"><div class="mm-titel mq"><span>${esc(a.media_title || 'Ingenting spelas')}</span></div><div class="mm-sub mq"><span>${esc(a.media_artist || namn(id))}</span></div></div></div>
       <div data-prog data-pos="${a.media_position || 0}" data-uppd="${a.media_position_updated_at || ''}" data-langd="${a.media_duration || 0}" data-spelar="${spelar ? 1 : 0}">
         <div class="prog"><i></i></div><div class="prog-t"><span class="p-nu">0:00</span><span>${a.media_duration ? mmss(a.media_duration) : ''}</span></div></div>
       <div class="mm-knappar"><button class="ikk" data-a="media" data-d="media_previous_track">${ik('mdi:skip-previous', 26)}</button>
-        <button class="rund acc" data-a="media" data-d="media_play_pause" style="width:52px;height:52px">${ik(spelar ? 'mdi:pause' : 'mdi:play', 26)}</button>
+        <button class="rund acc mm-spela" data-a="media" data-d="media_play_pause" style="width:52px;height:52px">${ik(spelar ? 'mdi:pause' : 'mdi:play', 26)}</button>
         <button class="ikk" data-a="media" data-d="media_next_track">${ik('mdi:skip-next', 26)}</button></div></div>`;
   };
 
@@ -2211,12 +2918,23 @@ if (!window.Aura || window.Aura.v !== VER) {
     const alla = A.prognos(k.vader, 'daily'), fram = alla.filter(f => dag(f) > d0), idag = alla.find(f => dag(f) === d0);
     const dagar = fram.length >= 6 || !idag ? fram.slice(0, 6) : [Object.assign({ idag: true }, idag)].concat(fram).slice(0, 6);
     const pl = (v) => `${Math.round(v) > 0 ? '+' : ''}${Math.round(v)}°`;
-    return kh('mdi:map-marker-outline', esc(k.plats || 'Väder')) + `<div class="vk-topp" data-a="sida" data-v="vader" style="cursor:pointer">
+    // Timmar: var annan timme framåt i samma rutnät (natt-symboler när solen är nere)
+    const tim = A.prognos(k.vader, 'hourly').filter(f => +new Date(f.datetime) > Date.now() - 30 * 6e4), visaTim = A.vkVy !== 'dag' && tim.length >= 6;
+    const sa = (S('sun.sun') || {}).attributes || {}, upp = Date.parse(sa.next_rising), ner = Date.parse(sa.next_setting);
+    const arNatt = (t) => isNaN(upp) || isNaN(ner) ? (new Date(t).getHours() < 7 || new Date(t).getHours() >= 18) : ner < upp ? (t >= ner && t < upp) : t < upp;
+    const timmar = visaTim ? [0, 2, 4, 6, 8, 10].map(i => tim[i]).filter(Boolean) : [];
+    const vx = tim.length >= 6 ? `<div class="vk-vx"><button class="${visaTim ? 'pa' : ''}" data-a="vkvy" data-v="tim">Timmar</button><button class="${visaTim ? '' : 'pa'}" data-a="vkvy" data-v="dag">Dagar</button></div>` : '';
+    const rutor = visaTim ? timmar.map((f, i) => { const t = +new Date(f.datetime), mm = f.precipitation || 0;
+        return `<div class="vd">${mm >= .1 ? `<i class="vd-mm">${kr(mm, 1)}</i>` : ''}<small>${i === 0 && t - Date.now() < 36e5 ? 'Nu' : 'kl ' + hh(new Date(t))}</small>
+        <div class="vd-r"><b>${pl(f.temperature)}</b>${A.vikon(f.condition, 24, arNatt(t))}</div></div>`; }).join('')
+      : dagar.map(f => `<div class="vd"><small>${f.idag ? 'Idag' : new Date(f.datetime).toLocaleDateString('sv-SE', { weekday: 'short' }).replace('.', '')}</small>
+        <div class="vd-r"><b>${pl(f.temperature)}</b>${A.vikon(f.condition, 24)}</div></div>`).join('');
+    return kh('mdi:map-marker-outline', esc(k.plats || 'Väder'), vx) + `<div class="vk-topp" data-a="sida" data-v="vader" style="cursor:pointer">
       <div><div class="vk-temp">${w.attributes.temperature != null ? pl(w.attributes.temperature) : '–'}</div><div class="vk-txt">${A.vtext(w.state)}</div></div>
       ${A.vikon(w.state, 76, natt)}</div>
-      <div class="vdagar">${dagar.map(f => `<div class="vd"><small>${f.idag ? 'Idag' : new Date(f.datetime).toLocaleDateString('sv-SE', { weekday: 'short' }).replace('.', '')}</small>
-        <div class="vd-r"><b>${pl(f.temperature)}</b>${A.vikon(f.condition, 24)}</div></div>`).join('')}</div>`;
+      <div class="vdagar">${rutor}</div>`;
   };
+  A.vkVy = (() => { try { return localStorage.getItem('aura.vkvy') || 'tim'; } catch (e) { return 'tim'; } })();
 
   R.hemma = () => {
     const pers = Object.keys(A.hass.states).filter(id => id.startsWith('person.'));
@@ -2497,7 +3215,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     return kh("mdi:chart-bar", d.imorgon ? "Idag och imorgon" : "Timpris idag", d.imorgonSnitt != null && d.snitt ? (() => { const pr = Math.round((d.imorgonSnitt - d.snitt) / d.snitt * 100);
       return `<span class="pill ${pr <= -3 ? 'ok' : pr >= 3 ? 'fel' : ''}">Imorgon ${Math.abs(pr) < 3 ? 'ungefär som idag' : `${Math.abs(pr)} % ${pr < 0 ? 'billigare' : 'dyrare'}`}</span>`; })() : '<span class="dim">kr/kWh</span>') + `<div class="staplar-rull">
       <div class="staplar" style="--n:${t.length}">${t.map((x, j) => { const nu = x.i === d.nuIdx, h = Math.max(4, x.p / mx * 100).toFixed(1);
-        return `<div class="stapel ${x.i < d.nuIdx ? 'forbi' : ''} ${nu ? 'nu' : ''} ${x.i >= b0 && x.i < b0 + 3 ? 'basta' : ''}" style="--h:${h}%;--sf:${elFarg(x.p, k)};--j:${j}" title="${String(x.h).padStart(2, '0')}:00 · ${kr(x.p)} kr"><i></i>${nu ? `<span class="nu-lapp">${kr(x.p)}</span>` : ''}</div>`; }).join('')}</div>
+        return `<div class="stapel ${x.i < d.nuIdx ? 'forbi' : ''} ${nu ? 'nu' : ''} ${x.i >= b0 && x.i < b0 + 3 ? 'basta' : ''}" style="--h:${h}%;--sf:${elFarg(x.p, k)};--j:${j}" title="${String(x.h).padStart(2, '0')}:00 · ${kr(x.p)} kr"><i></i>${nu ? `<span class="nu-lapp ${j < 3 ? 'vanster' : j > t.length - 4 ? 'hoger' : ''}">${kr(x.p)} kr · nu</span>` : ''}</div>`; }).join('')}</div>
       <div class="axel" style="--n:${t.length}">${t.map(x => `<span class="${x.h === 0 && x.dag ? "dagdel" : ""}">${x.h === 0 && x.dag ? "Imorgon" : x.h % 3 === 0 ? String(x.h).padStart(2, "0") : ""}</span>`).join('')}</div></div>
       <div class="forklaring"><span><i style="background:var(--ok)"></i>Under ${kr(k.billig, 1)} kr</span><span><i style="background:var(--varn)"></i>Normalt</span><span><i style="background:var(--fel)"></i>Över ${kr(k.dyr, 1)} kr</span>
         ${d.basta ? `<span><i style="background:color-mix(in srgb, var(--acc) 35%, transparent)"></i>Billigaste 3 timmarna</span>` : ""}</div>`;
@@ -2547,13 +3265,13 @@ if (!window.Aura || window.Aura.v !== VER) {
   A.diagnosPanel = (k) => {
     const d = A.diagnos();
     document.getElementById('aura-diag')?.remove();
-    const mork = k.tema !== 'ljus', noir = k.tema === 'noir';
+    const mork = !A.arLjus(k.tema), noir = /noir|glas|aurora/.test(k.tema);
     const T = noir ? { bg: '#141210', y2: '#1E1B17', tx: '#F5EFE6', dim: 'rgba(245,239,230,.6)' } : mork ? { bg: '#111427', y2: '#1A1E36', tx: '#EEF0FF', dim: 'rgba(238,240,255,.6)' } : { bg: '#FBF9F5', y2: '#F2EDE5', tx: '#1E1A15', dim: 'rgba(30,26,21,.58)' };
     const m = document.createElement('div');
     m.id = 'aura-diag';
-    m.style.cssText = `position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:rgba(10,8,5,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-family:Manrope,system-ui,sans-serif;color:${T.tx};padding:12px;`;
+    m.style.cssText = `position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:rgba(10,8,5,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-family:Manrope,system-ui,sans-serif;color:${T.tx};padding:12px;overflow:auto;`;
     const rad = (t, v) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:14px;background:${T.y2};font-size:13px;font-weight:700"><span style="color:${T.dim}">${t}</span><b style="text-align:right">${v}</b></div>`;
-    m.innerHTML = `<div style="width:min(520px,96vw);max-height:90vh;overflow:auto;padding:22px;border-radius:30px;background:${T.bg};box-shadow:0 40px 100px rgba(0,0,0,.35);display:grid;gap:8px">
+    m.innerHTML = `<div style="box-sizing:border-box;width:min(520px,100%);max-height:90vh; max-height:calc(100dvh - 24px);max-height:calc(100dvh - 24px);overflow:auto;-webkit-overflow-scrolling:touch;padding:22px;border-radius:30px;background:${T.bg};box-shadow:0 40px 100px rgba(0,0,0,.35);display:grid;gap:8px">
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><button data-v="x" style="width:40px;height:40px;border-radius:50%;border:0;background:${T.y2};color:${T.tx};font-size:18px;cursor:pointer">✕</button>
         <div><div style="font-size:11.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:${T.dim}">Aura</div><div style="font-size:22px;font-weight:800;letter-spacing:-.03em">Diagnos</div></div></div>
       ${rad('Motorn', `v${esc(d.ver)}`)}${rad('Laddas från', esc(d.kalla))}${d.start ? rad('Start', esc(d.start)) : ''}${d.ha ? rad('Home Assistant', esc(d.ha)) : ''}${d.anv ? rad('Inloggad', esc(d.anv)) : ''}
@@ -2580,7 +3298,7 @@ if (!window.Aura || window.Aura.v !== VER) {
   };
   R.diagpill = () => { const dg = A.diagnos(); return `<button class="diag-knapp ${dg.saknas.length ? 'varn' : ''}" data-a="diagnos" title="Diagnos">${ik(dg.saknas.length ? 'mdi:alert-circle-outline' : 'mdi:stethoscope', 14)}${dg.saknas.length ? `${dg.saknas.length} saknas` : `v${esc(dg.ver)}`}</button>`; };
   R.tema = (_, k) => {
-    const T = [['ljus', 'Ljus', 'Kräm & brons', '#F2EDE5', '#B07D3A'], ['mork', 'Mörk', 'Marin & indigo', '#151933', '#7568FF'], ['noir', 'Noir', 'Svart & champagne', '#16130F', '#D4AF7A']];
+    const T = [['ljus', 'Ljus', 'Kräm & brons', '#F2EDE5', '#B07D3A'], ['mork', 'Mörk', 'Marin & indigo', '#151933', '#7568FF'], ['noir', 'Noir', 'Svart & champagne', '#16130F', '#D4AF7A'], ['glas', 'Glas', 'Foto & frostat glas', '#3A3029', '#F3D7A4'], ['linne', 'Linne', 'Ljust & salvia', '#F1F3EC', '#6F8F6A'], ['aurora', 'Aurora', 'Norrsken & glas', '#1A2448', '#8FE3CF']];
     return `<div class="temaval">${T.map(([id, n, sub, a, b]) => `<button class="tv ${k.tema === id ? 'pa' : ''}" data-a="tema" data-v="${id}"><span class="tv-p" style="--a:${a};--b:${b}"></span><b>${n}</b><small>${sub}</small></button>`).join('')}</div>`;
   };
   R.server = (_, k) => {
@@ -2835,7 +3553,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     if (!d) return;
     if (!S(c.minHjalp)) return A.meddela(`Skapa hjälparen ${c.minHjalp} (nummer, 20–40, steg 0,5) för att kunna ändra lägsta temperatur – just nu ${g5(c.minTemp)}°. Se instruktionsboken, avsnittet Spabad.`);
     document.getElementById('aura-spainst')?.remove();
-    const mork = k.tema !== 'ljus', noir = k.tema === 'noir';
+    const mork = !A.arLjus(k.tema), noir = /noir|glas|aurora/.test(k.tema);
     const T = noir ? { bg: '#141210', y2: '#1E1B17', tx: '#F5EFE6', dim: 'rgba(245,239,230,.6)', acc: k.accent || '#D4AF7A' } : mork ? { bg: '#111427', y2: '#1A1E36', tx: '#EEF0FF', dim: 'rgba(238,240,255,.6)', acc: k.accent || '#7568FF' }
       : { bg: '#FBF9F5', y2: '#F2EDE5', tx: '#1E1A15', dim: 'rgba(30,26,21,.58)', acc: k.accent || '#B07D3A' };
     const a = S(c.minHjalp).attributes, lo = +a.min || 20, hi = +a.max || 40, steg = +a.step || 0.5;
@@ -2887,7 +3605,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     if (!d) return;
     if (!S(c.badTid)) return A.meddela(`Skapa hjälparen ${c.badTid} (datum och tid) först – se instruktionsboken, avsnittet Spabad`);
     document.getElementById('aura-spaplan')?.remove();
-    const mork = k.tema !== 'ljus', noir = k.tema === 'noir';
+    const mork = !A.arLjus(k.tema), noir = /noir|glas|aurora/.test(k.tema);
     const T = noir ? { bg: '#141210', y2: '#1E1B17', tx: '#F5EFE6', dim: 'rgba(245,239,230,.6)', acc: k.accent || '#D4AF7A' } : mork ? { bg: '#111427', y2: '#1A1E36', tx: '#EEF0FF', dim: 'rgba(238,240,255,.6)', acc: k.accent || '#7568FF' }
       : { bg: '#FBF9F5', y2: '#F2EDE5', tx: '#1E1A15', dim: 'rgba(30,26,21,.58)', acc: k.accent || '#B07D3A' };
     const fore = d.plan ? new Date(d.plan.bad) : null, nuMin = new Date().getHours() * 60 + new Date().getMinutes();
@@ -2903,7 +3621,7 @@ if (!window.Aura || window.Aura.v !== VER) {
       m.innerHTML = `<style>
         #aura-spaplan { position:fixed; inset:0; z-index:10000; display:grid; place-items:center; background:rgba(10,8,5,.45); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); font-family:Manrope,system-ui,sans-serif; color:${T.tx}; }
         #aura-spaplan * { box-sizing:border-box; } #aura-spaplan button { font:inherit; color:inherit; border:0; cursor:pointer; -webkit-tap-highlight-color:transparent; }
-        .spp { width:min(400px, 94vw); max-height:88vh; overflow-y:auto; padding:22px; border-radius:32px; background:${T.bg}; box-shadow:0 40px 100px rgba(0,0,0,.35); animation:sppupp .45s cubic-bezier(.22,1,.36,1) both; scrollbar-width:none; }
+        .spp { width:min(400px, 94vw); max-height:88vh; max-height:calc(100dvh - 24px); overflow-y:auto; padding:22px; border-radius:32px; background:${T.bg}; box-shadow:0 40px 100px rgba(0,0,0,.35); animation:sppupp .45s cubic-bezier(.22,1,.36,1) both; scrollbar-width:none; }
         @keyframes sppupp { from { transform:translateY(40px) scale(.97); opacity:0; } }
         @media (max-width:600px) { #aura-spaplan { place-items:end center; } .spp { width:100vw; border-radius:32px 32px 0 0; padding-bottom:calc(22px + env(safe-area-inset-bottom, 0px)); } }
         .spp h2 { margin:0 0 6px; font-size:21px; font-weight:800; letter-spacing:-.03em; } .spp p { margin:0 0 16px; font-size:13.5px; line-height:1.45; color:${T.dim}; font-weight:600; }
@@ -2995,6 +3713,13 @@ if (!window.Aura || window.Aura.v !== VER) {
     arming: ['Larmar på …', 'var(--varn)', 'mdi:shield-sync'], pending: ['Ange koden!', 'var(--fel)', 'mdi:shield-alert'],
     disarming: ['Larmar av …', 'var(--ok)', 'mdi:shield-sync'], triggered: ['LARMET GÅR', 'var(--fel)', 'mdi:alarm-light']
   };
+  // Egen sköld i samma linjestil som menyn; tecknet i mitten visar läget och ritas fram när läget byts
+  const SKOLD = 'M12 2.9 19.3 5.8v5.8c0 4.5-3 8.2-7.3 9.7-4.3-1.5-7.3-5.2-7.3-9.7V5.8z';
+  const SKTECKEN = { disarmed: 'M8.8 12.2l2.2 2.2 4.3-4.5', armed_home: 'M8.6 12.4 12 9.6l3.4 2.8v3.5H8.6z', armed_night: 'M14.4 14.6a3.4 3.4 0 0 1-4.3-4.6 3.7 3.7 0 1 0 4.3 4.6z',
+    armed_away: 'M9.3 12.3h5.4v3.9H9.3zM10.4 12.3v-1.3a1.6 1.6 0 0 1 3.2 0v1.3', armed_vacation: 'M9.3 12.3h5.4v3.9H9.3zM10.4 12.3v-1.3a1.6 1.6 0 0 1 3.2 0v1.3',
+    armed_custom_bypass: 'M9.3 12.3h5.4v3.9H9.3zM10.4 12.3v-1.3a1.6 1.6 0 0 1 3.2 0v1.3', triggered: 'M12 8.7v4.3M12 15.7v.1', pending: 'M12 8.7v4.3M12 15.7v.1', arming: 'M12 9.2v3l2 1.3', disarming: 'M12 9.2v3l2 1.3' };
+  A.skold = (s, px) => `<svg class="skold" viewBox="0 0 24 24" width="${px}" height="${px}" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path class="skold-f" d="${SKOLD}" fill="currentColor" stroke="none"/><path class="skold-k" pathLength="1" d="${SKOLD}"/><path class="skold-g" pathLength="1" d="${SKTECKEN[s] || SKTECKEN.pending}"/></svg>`;
   R.larm = (_, k) => {
     const e = S(k.larm);
     if (!e) return kh('mdi:shield-outline', 'Larm') + tom('Hittar inte larmet – ändra _larm i mitt_hem', 'mdi:shield-off-outline');
@@ -3005,10 +3730,16 @@ if (!window.Aura || window.Aura.v !== VER) {
       ['armed_away', 'Borta', 'mdi:lock', 'alarm_arm_away', 2], ['armed_vacation', 'Semester', 'mdi:airplane', 'alarm_arm_vacation', 32]].filter(x => !f || (f & x[4]));
     lagen.unshift(['disarmed', 'Av', 'mdi:lock-open-variant-outline', 'alarm_disarm', 0]);
     const li = lagen.findIndex(x => x[0] === s);
-    return `<div class="larm ${s.startsWith('armed') ? 'larmat' : ''} ${s === 'triggered' ? 'larmar' : ''}" style="--lf:${farg};--ln:${lagen.length};--li:${Math.max(0, li)}">
+    // Byts läget spelas sköldens animation upp (i 2,5 s, så att andra uppdateringar inte avbryter den)
+    if (A._lst !== undefined && A._lst !== s) A._lstT = Date.now(); A._lst = s; const nytt = Date.now() - (A._lstT || 0) < 2500;
+    // Statusringen: en båge per grupp (dörrar, garage, rörelse …), färgad efter hur det står till
+    const G = A.larmG(k), CR = 2 * Math.PI * 47, n = G.length;
+    const ring = n ? `<svg class="lr" viewBox="0 0 100 100" aria-hidden="true">${G.map((g, i) => { const L = CR / n - (n > 1 ? 4 : 0);
+      return `<circle class="lr-seg ${g.st}" style="--i:${i}" cx="50" cy="50" r="47" stroke-dasharray="${L.toFixed(2)} ${(CR - L).toFixed(2)}" stroke-dashoffset="${(-(CR / n) * i - (n > 1 ? 2 : 0)).toFixed(2)}"/>`; }).join('')}</svg>` : '';
+    return `<div class="larm ${s.startsWith('armed') ? 'larmat' : ''} ${s === 'triggered' ? 'larmar' : ''} ${nytt ? 'nytt' : ''}" style="--lf:${farg};--ln:${lagen.length};--li:${Math.max(0, li)}">
       ${kh('mdi:shield-home-outline', 'Larm')}
-      <div class="larm-ring"><i></i><i></i><button class="larm-mitt" data-a="info" data-e="${e.entity_id}">
-        ${tot ? `<svg viewBox="0 0 100 100"><circle class="ned-bak" cx="50" cy="50" r="46"/><circle class="ned-c" cx="50" cy="50" r="46" data-ned-c="${slut}" data-tot="${tot}"/></svg><b data-ned-s="${slut}"></b>` : ik(ikon, 46)}</button></div>
+      <div class="larm-ring">${ring}<i></i><i></i><button class="larm-mitt" data-a="info" data-e="${e.entity_id}">
+        ${tot ? `<svg viewBox="0 0 100 100"><circle class="ned-bak" cx="50" cy="50" r="46"/><circle class="ned-c" cx="50" cy="50" r="46" data-ned-c="${slut}" data-tot="${tot}"/></svg><b data-ned-s="${slut}"></b>` : A.skold(s, 56)}</button></div>
       <div class="larm-titel">${titel}</div>${(() => { const kl = s === 'disarmed' ? A.larmKoll(k) : [];
         if (!kl.length) return `<div class="dim">${s === 'disarmed' ? 'Avlarmat' : 'Ändrat'}${a.changed_by ? ' av ' + esc(a.changed_by) : ''} ${sedan(Date.parse(e.last_changed))}</div>`;
         const n = (t) => kl.filter(x => x.typ === t).length, txt = kl.length === 1 ? `${kl[0].namn} ${kl[0].txt}` : [n('oppen') && `${n('oppen')} ${n('oppen') === 1 ? 'öppen' : 'öppna'}`, n('olast') && `${n('olast')} olåst`, n('ej') && `${n('ej')} svarar inte`].filter(Boolean).join(' · ');
@@ -3016,6 +3747,153 @@ if (!window.Aura || window.Aura.v !== VER) {
       ${A.larmLista(k, s)}
       <div class="seg">${li >= 0 ? '<span class="seg-i"></span>' : ''}${lagen.map(([lage, txt, i, tj]) =>
         `<button class="${s === lage ? 'pa' : ''}" data-a="larm" data-v="${tj}" data-k="${lage === 'disarmed' ? (a.code_format ? 1 : 0) : (a.code_arm_required && a.code_format ? 1 : 0)}">${ik(i, 20)}${txt}</button>`).join('')}</div></div>`;
+  };
+  // ═════════════ Snabbmeny för larmet (från chippet i toppen) ═════════════
+  A.larmLagen = (e) => { const f = (e.attributes.supported_features) || 0;
+    const l = [['armed_home', 'Hemma', 'mdi:home-lock', 'alarm_arm_home', 1], ['armed_night', 'Natt', 'mdi:weather-night', 'alarm_arm_night', 4],
+      ['armed_away', 'Borta', 'mdi:lock', 'alarm_arm_away', 2], ['armed_vacation', 'Semester', 'mdi:airplane', 'alarm_arm_vacation', 32]].filter(x => !f || (f & x[4]));
+    l.unshift(['disarmed', 'Av', 'mdi:lock-open-variant-outline', 'alarm_disarm', 0]); return l; };
+  A.larmMenyStang = () => { const r = A.viloRot(); if (!r) return; r.querySelectorAll('.larm-meny, .larm-meny-bak').forEach(x => { x.classList.add('ut'); setTimeout(() => x.remove(), 180); }); };
+  A.larmMeny = (b, k) => { const rot = A.viloRot(), e = S(k.larm); if (!rot || !e) return;
+    if (rot.querySelector('.larm-meny')) return A.larmMenyStang();
+    const s = e.state, a = e.attributes, [titel, farg] = LARM[s] || ['Larmet svarar inte', 'var(--svag)'], r = b.getBoundingClientRect(), kl = s === 'disarmed' ? A.larmKoll(k) : [];
+    const bak = document.createElement('div'); bak.className = 'larm-meny-bak'; bak.dataset.a = 'larmmenystang';
+    const m = document.createElement('div'); m.className = 'larm-meny'; m.style.cssText = `top:${Math.round(r.bottom + 8)}px;right:${Math.max(8, Math.round(innerWidth - r.right))}px;--lf:${farg}`;
+    m.innerHTML = `<div class="lm-topp"><span class="lm-ik">${A.skold(s, 26)}</span><div><b>${titel}</b><small>${kl.length ? `${kl.length} att se över innan du larmar` : a.changed_by ? 'av ' + esc(a.changed_by) : ''}</small></div></div>
+      ${A.larmLagen(e).map(([lage, txt, i, tj]) => `<button class="lm-k ${s === lage ? 'pa' : ''}" data-a="larm" data-v="${tj}" data-k="${lage === 'disarmed' ? (a.code_format ? 1 : 0) : (a.code_arm_required && a.code_format ? 1 : 0)}">${ik(i, 19)}<span>${txt}</span>${s === lage ? ik('mdi:check', 17) : ''}</button>`).join('')}
+      <button class="lm-sak" data-a="sida" data-v="sakerhet">${ik('mdi:shield-home-outline', 16)}Visa säkerhet</button>`;
+    rot.appendChild(bak); rot.appendChild(m); A.vibb(8); };
+  // ═════════════ Välkommen hem: när larmet slås av visas en hälsning med namn och vad som hänt medan ni var borta ═════════════
+  A.valkomstKoll = (k) => {
+    const L = k.larm && S(k.larm); if (!L || !k.valkomst) return;
+    const st = L.state, t = Date.parse(L.last_changed) || Date.now(), f = A._lv;
+    if (f && f.st === st) return;
+    // Kom ihåg när larmet slogs på (inpassering och larm behåller den tiden)
+    A._lv = { st, t, armT: st.startsWith('armed') ? t : ['pending', 'triggered'].includes(st) && f ? f.armT : null };
+    if (f && st === 'disarmed' && (f.st.startsWith('armed') || ['pending', 'triggered'].includes(f.st)) && Date.now() - t < 120e3) A.valkommen(k, f.armT, t, f.st === 'triggered');
+  };
+  A.valkomstNamn = (k, L) => {
+    let n = String(L.attributes.changed_by || '').trim();
+    if (!n || /^(alarmo|system|automation|home assistant)/i.test(n)) {
+      const p = Object.keys(A.hass.states).filter(id => id.startsWith('person.') && S(id).state === 'home').sort((a, b) => Date.parse(S(b).last_changed) - Date.parse(S(a).last_changed))[0];
+      n = p ? String(S(p).attributes.friendly_name || '') : ''; }
+    n = n.split(' ')[0]; return n ? n.charAt(0).toUpperCase() + n.slice(1) : '';
+  };
+  // Vad hände medan larmet var på? Dörrar, fönster, lås, rörelse, givare och det kamerorna såg
+  A.valkomstHant = async (k, fran, till) => {
+    const ut = [], kort_ = (id) => namn(id).replace(/\s*(öppning|oppning|kontakt|sensor|contact|opening|occupancy|rörelse|motion)$/i, '');
+    const ids = [k.larm, ...k.dorrar, ...k.fonster, ...k.las, ...k.rorelse, ...k.larmgivare].filter(id => id && S(id));
+    try {
+      const r = await A.hass.callWS({ type: 'logbook/get_events', start_time: new Date(fran).toISOString(), end_time: new Date(till).toISOString(), entity_ids: ids });
+      const per = {};
+      (Array.isArray(r) ? r : []).forEach(x => { const id = x.entity_id, st = x.state, w = x.when * 1000; if (!id || !st) return;
+        const typ = id === k.larm ? 'larm' : k.dorrar.includes(id) || k.fonster.includes(id) ? 'oppna' : k.las.includes(id) ? 'las' : k.rorelse.includes(id) ? 'ror' : 'givare';
+        if (typ === 'larm' ? st !== 'triggered' : typ === 'las' ? st !== 'unlocked' : st !== 'on') return;
+        const p = per[id] || (per[id] = { id, typ, n: 0, sista: 0 });
+        if (typ === 'ror' && w - p.sista < 10 * 6e4) return; p.n++; p.sista = w; });
+      Object.values(per).forEach(p => {
+        const nm = kort_(p.id), g = p.n === 1 ? 'en gång' : `${p.n} gånger`;
+        if (p.typ === 'larm') ut.push({ ikon: 'mdi:alarm-light', f: 'fel', t: `Larmet gick kl ${hm(new Date(p.sista))}`, tal: `Larmet gick klockan ${hm(new Date(p.sista)).replace(':', '.')}` });
+        else if (p.typ === 'givare') ut.push({ ikon: 'mdi:smoke-detector-alert', f: 'fel', t: `${nm} larmade`, tal: `${nm} larmade` });
+        else if (p.typ === 'oppna') ut.push({ ikon: 'mdi:door-open', f: 'varn', t: `${nm} öppnades ${g}`, tal: `${nm} öppnades ${g}` });
+        else if (p.typ === 'las') ut.push({ ikon: 'mdi:lock-open-variant', f: 'varn', t: `${nm} låstes upp ${g}`, tal: `${nm} låstes upp` });
+        else ut.push({ ikon: 'mdi:motion-sensor', f: 'inf', t: `Rörelse – ${nm}, ${g}`, tal: `rörelse i ${nm.toLowerCase()}` }); });
+    } catch (e) {}
+    // Kamerorna (Frigate): personer, bilar, paket …
+    const kam = k.kameror.map(id => { const s = S(id); return s && (s.attributes.camera_name || id.replace('camera.', '')); }).filter(Boolean);
+    if (k.frigate && kam.length && !A.hand.ingenFrigate) {
+      try { const r = await A.hass.callWS({ type: 'frigate/events/get', instance_id: k.frigate, cameras: kam, after: Math.floor(fran / 1000), before: Math.floor(till / 1000), limit: 50 });
+        const l = typeof r === 'string' ? JSON.parse(r) : r, grp = {};
+        (Array.isArray(l) ? l : []).forEach(e => { const nyc = e.label + '|' + e.camera; (grp[nyc] = grp[nyc] || []).push(e); });
+        const kn = (c) => { const id = k.kameror.find(x => S(x) && (S(x).attributes.camera_name || x.replace('camera.', '')) === c); return id ? namn(id) : c; };
+        const ORD = { person: ['person', 'personer'], car: ['bil', 'bilar'], package: ['paket', 'paket'], dog: ['hund', 'hundar'], cat: ['katt', 'katter'], bicycle: ['cykel', 'cyklar'] };
+        Object.values(grp).forEach(g => { const e = g[0], o = ORD[e.label] || [e.label, e.label], n = g.length, sist = hm(new Date(Math.max(...g.map(x => x.start_time)) * 1000));
+          const txt = `${n === 1 ? (e.label === 'package' ? 'Ett paket' : `En ${o[0]}`) : `${n} ${o[1]}`} vid ${kn(e.camera)}`;
+          ut.push({ ikon: e.label === 'person' ? 'mdi:account' : e.label === 'car' ? 'mdi:car' : e.label === 'package' ? 'mdi:package-variant-closed' : 'mdi:cctv', f: 'acc', t: `${txt} · ${sist}`, tal: txt.charAt(0).toLowerCase() + txt.slice(1) }); });
+      } catch (e) {}
+    }
+    const vikt = { fel: 0, varn: 1, acc: 2, inf: 3 };
+    return ut.sort((a, b) => vikt[a.f] - vikt[b.f]);
+  };
+  // Hemmet just nu: temperatur inne, spabadet, lampor – och regn bara om det är på väg
+  A.valkomstNu = (k) => {
+    const ut = [], t = tal(k.inne);
+    if (t != null) ut.push({ ikon: 'mdi:home-thermometer-outline', t: `${grad(t)}° inne`, tal: `Det är ${String(grad(t)).replace('.', ',')} grader inne` });
+    const sp = A.spaData && A.spaData(k);
+    if (sp && sp.temp != null) ut.push({ ikon: 'mdi:hot-tub', t: `Spabadet ${grad(sp.temp)}°${sp.varmer ? ' · värms' : ''}`, tal: `spabadet är ${String(grad(sp.temp)).replace('.', ',')} grader` });
+    const tanda = A.allaLampor(k).filter(id => A.ljus(id).on).length;
+    if (tanda) ut.push({ ikon: 'mdi:lightbulb-on-outline', t: `${tanda} ${tanda === 1 ? 'lampa tänd' : 'lampor tända'}` });
+    let regn = null;
+    if (k.vader) { const nu = Date.now(), tim = A.prognos(k.vader, 'hourly').filter(f => { const d = Date.parse(f.datetime); return d > nu - 30 * 6e4 && d < nu + 4 * 36e5; });
+      const f = tim.find(x => (x.precipitation || 0) >= 0.3 || /rain|pour|snow|hail|lightning/.test(x.condition || ''));
+      if (f) { const sno = /snow/.test(f.condition || ''), d = Date.parse(f.datetime), redan = d <= nu + 20 * 6e4;
+        regn = { ikon: sno ? 'mdi:weather-snowy' : 'mdi:weather-pouring', t: redan ? (sno ? 'Det snöar ute' : 'Det regnar ute') : `${sno ? 'Snö' : 'Regn'} från kl ${hh(new Date(d))}`,
+          tal: redan ? (sno ? 'Det snöar ute just nu' : 'Det regnar ute just nu') : `Det börjar ${sno ? 'snöa' : 'regna'} runt klockan ${hh(new Date(d))}` }; } }
+    return { ut, regn };
+  };
+  A.valkommen = async (k, armT, avT, efterLarm) => {
+    const L = S(k.larm), vem = A.valkomstNamn(k, L), h = new Date().getHours();
+    const hals = h < 5 ? 'God natt' : h < 10 ? 'God morgon' : h < 18 ? 'Hej' : 'God kväll';
+    const borta = armT ? avT - armT : 0, bortaTxt = borta > 6e4 ? (borta >= 36e5 ? `${Math.floor(borta / 36e5)} h ${Math.round(borta % 36e5 / 6e4)} min` : `${Math.round(borta / 6e4)} min`) : '';
+    // Hämta det som hände – men inte de sista 90 sekunderna, då man själv kom in
+    const hant = armT ? await A.valkomstHant(k, armT, Math.max(armT, avT - 90e3)) : [];
+    const { ut: nu, regn } = A.valkomstNu(k);
+    // Uppläsning – bara på väggplattan (bred skärm som syns), så att inte mobilen pratar samtidigt
+    const tal = [`${hals}${vem ? ' ' + vem : ''}, välkommen hem!`,
+      efterLarm ? '' : hant.length ? `Medan ni var borta: ${hant.slice(0, 3).map(x => x.tal).join(', ')}${hant.length > 3 ? ' med mera' : ''}.` : armT ? 'Allt var lugnt medan ni var borta.' : '',
+      nu[0] && nu[0].tal ? nu[0].tal + (nu[1] && nu[1].tal ? ' och ' + nu[1].tal : '') + '.' : '', regn ? regn.tal + '.' : ''].filter(Boolean).join(' ');
+    const vagg = window.matchMedia && matchMedia('(min-width:1000px) and (min-height:580px)').matches && document.visibilityState === 'visible';
+    if (k.valkomstRost && vagg) { const ent = k.tts || Object.keys(A.hass.states).find(id => id.startsWith('tts.')), spk = k.ttsHog || A.spelarLista(k).find(id => !A.arTV(id));
+      if (ent && spk) A.tj('tts', 'speak', { entity_id: ent, media_player_entity_id: spk, message: tal, cache: false }); }
+    A.valkomstSkarm(k, { hals, vem, hant, nu, regn, bortaTxt, armT, efterLarm, avT });
+  };
+  A.valkomstSkarm = (k, d) => {
+    document.getElementById('aura-valkommen')?.remove();
+    const m = document.createElement('div'); m.id = 'aura-valkommen';
+    const F = { fel: '#F07A6A', varn: '#F2C46D', acc: '#E9CFA0', inf: '#8FB8FF' }, lugn = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, TID = 14000;
+    const rad = (x, i) => `<div class="vk-rad" style="--i:${i};--f:${F[x.f] || '#E9CFA0'}"><span class="vk-ik">${ik(x.ikon, 18)}</span><span>${esc(x.t)}</span></div>`;
+    const sektion = d.efterLarm ? `<div class="vk-sek"><h3>Larmet gick</h3>${d.hant.map(rad).join('') || rad({ ikon: 'mdi:alarm-light', f: 'fel', t: 'Kontrollera händelserna under Säkerhet' }, 0)}</div>`
+      : d.armT ? `<div class="vk-sek"><h3>Medan ni var borta${d.bortaTxt ? ` · ${d.bortaTxt}` : ''}</h3>${d.hant.length ? d.hant.slice(0, 6).map(rad).join('') : rad({ ikon: 'mdi:shield-check-outline', f: 'ok', t: 'Allt var lugnt' }, 0)}</div>` : '';
+    const nu = [...d.nu, ...(d.regn ? [d.regn] : [])];
+    m.innerHTML = `<style>
+      #aura-valkommen { position:fixed; inset:0; z-index:10002; display:grid; place-items:center; padding:20px; font-family:Manrope,system-ui,sans-serif; color:#F6F1E8; cursor:pointer; overflow:hidden;
+        background:#0C0A08; animation:vkIn .8s ease both; -webkit-tap-highlight-color:transparent; }
+      #aura-valkommen.ut { animation:vkUt .6s ease forwards; }
+      .vk-bg { position:absolute; inset:-60px; background:${k.bild ? `url('${esc(k.bild)}') center/cover` : 'radial-gradient(70% 60% at 30% 20%, #5A4632, #14100C 70%)'}; filter:blur(36px) saturate(120%) brightness(.42); transform:scale(1.08); animation:vkZoom 16s ease-out both; }
+      .vk-bg::after { content:''; position:absolute; inset:0; background:radial-gradient(90% 70% at 50% 35%, rgba(233,207,160,.16), transparent 60%), linear-gradient(to top, rgba(0,0,0,.55), transparent 60%); }
+      .vk { position:relative; width:min(760px, 100%); display:grid; gap:22px; }
+      .vk-topp { text-align:center; }
+      .vk-hus { width:64px; height:64px; margin:0 auto 14px; color:#F3D7A4; filter:drop-shadow(0 0 22px rgba(243,215,164,.55)); }
+      .vk-hus path { stroke-dasharray:1; animation:vkRita 1.4s cubic-bezier(.65,0,.35,1) .2s both; } .vk-hus .fyll { stroke:none; fill:currentColor; opacity:.18; stroke-dasharray:none; animation:vkTona 1s ease 1.2s both; }
+      .vk-ey { font-size:12px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:rgba(246,241,232,.62); animation:vkUpp .8s cubic-bezier(.22,1,.36,1) .35s both; }
+      .vk-h { margin:6px 0 0; font-size:clamp(34px, 6vw, 54px); font-weight:800; letter-spacing:-.045em; line-height:1.05; animation:vkUpp .9s cubic-bezier(.22,1,.36,1) .45s both; }
+      .vk-h em { font-style:normal; background:linear-gradient(120deg, #FFF3DC, #E7C27F); -webkit-background-clip:text; background-clip:text; color:transparent; }
+      .vk-sub { margin-top:8px; font-size:14.5px; font-weight:600; color:rgba(246,241,232,.7); animation:vkUpp .9s cubic-bezier(.22,1,.36,1) .55s both; }
+      .vk-kol { display:grid; grid-template-columns:${sektion ? '1.2fr 1fr' : '1fr'}; gap:14px; }
+      @media (max-width:700px) { .vk-kol { grid-template-columns:1fr; } }
+      .vk-sek { padding:16px; border-radius:24px; background:linear-gradient(160deg, rgba(255,255,255,.12), rgba(255,255,255,.04)); box-shadow:inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(255,255,255,.1);
+        backdrop-filter:blur(20px) saturate(140%); -webkit-backdrop-filter:blur(20px) saturate(140%); animation:vkUpp .8s cubic-bezier(.22,1,.36,1) .7s both; }
+      .vk-sek h3 { margin:0 0 10px; font-size:11px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; color:rgba(246,241,232,.6); }
+      .vk-rad { display:flex; align-items:center; gap:12px; padding:7px 0; font-size:15px; font-weight:700; animation:vkUpp .6s cubic-bezier(.22,1,.36,1) both; animation-delay:calc(var(--i) * 90ms + .9s); }
+      .vk-rad + .vk-rad { border-top:1px solid rgba(255,255,255,.08); }
+      .vk-ik { width:32px; height:32px; flex:none; border-radius:50%; display:grid; place-items:center; color:var(--f); background:color-mix(in srgb, var(--f) 16%, transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--f) 30%, transparent); }
+      .vk-tid { position:absolute; left:0; right:0; bottom:0; height:3px; background:linear-gradient(90deg, #E7C27F, #FFF3DC); transform-origin:left; animation:vkTid ${TID}ms linear both; }
+      .vk-stang { position:absolute; bottom:18px; left:0; right:0; text-align:center; font-size:12px; font-weight:700; color:rgba(246,241,232,.45); animation:vkTona 1s ease 2s both; }
+      @keyframes vkIn { from { opacity:0; } } @keyframes vkUt { to { opacity:0; } } @keyframes vkZoom { from { transform:scale(1.18); } }
+      @keyframes vkUpp { from { opacity:0; transform:translateY(14px); } } @keyframes vkRita { from { stroke-dashoffset:1; } to { stroke-dashoffset:0; } } @keyframes vkTona { from { opacity:0; } }
+      @keyframes vkTid { from { transform:scaleX(1); } to { transform:scaleX(0); } }
+      @media (prefers-reduced-motion: reduce) { #aura-valkommen, #aura-valkommen * { animation:none !important; } }
+    </style><div class="vk-bg"></div>
+    <div class="vk"><div class="vk-topp">
+        <svg class="vk-hus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path class="fyll" d="M4.5 10.6 12 4.5l7.5 6.1V19a1.6 1.6 0 0 1-1.6 1.6H14.6v-5.2H9.4v5.2H6.1A1.6 1.6 0 0 1 4.5 19z"/><path pathLength="1" d="M3.2 11.6 12 4.4l8.8 7.2M4.5 10.6V19a1.6 1.6 0 0 0 1.6 1.6h3.3v-5.2h5.2v5.2h3.3a1.6 1.6 0 0 0 1.6-1.6v-8.4"/></svg>
+        <div class="vk-ey">${esc(d.hals)} · ${hm(new Date(d.avT))}</div>
+        <h1 class="vk-h">Välkommen hem${d.vem ? `, <em>${esc(d.vem)}</em>` : ''}</h1>
+        <div class="vk-sub">Larmet är avslaget${d.efterLarm ? ' efter ett larm' : ''}</div></div>
+      <div class="vk-kol">${sektion}${nu.length ? `<div class="vk-sek"><h3>Hemmet just nu</h3>${nu.map((x, i) => rad(Object.assign({ f: x === d.regn ? 'inf' : 'acc' }, x), i + 1)).join('')}</div>` : ''}</div></div>
+    <i class="vk-tid"></i><div class="vk-stang">Tryck var som helst för att stänga</div>`;
+    const stang = () => { if (m._ut) return; m._ut = true; clearTimeout(m._t); m.classList.add('ut'); setTimeout(() => m.remove(), 600); };
+    m.addEventListener('click', stang); m._t = setTimeout(stang, lugn ? 10000 : TID);
+    document.body.appendChild(m); A.vibb(20);
   };
   // ═════════════ Händelser: senaste dygnet från HA:s logbok + Frigate ═════════════
   A.hand = { t: 0, rader: [], frigate: [], laddar: false, filter: minne('handfilter') || 'alla' };
@@ -3077,16 +3955,16 @@ if (!window.Aura || window.Aura.v !== VER) {
       if (sista && sista.id === x.id && sista.oppnad == null && /stängdes$/.test(sista.titel) && /öppnades$/.test(x.titel) && sista.when - x.when < 10 * 6e4) { sista.oppnad = x.when; sista.titel = sista.titel.replace(/ stängdes$/, ''); sista.sub = `Öppnades och stängdes · ${Math.max(1, Math.round((sista.when - x.when) / 6e4))} min`; return; }
       l.push(Object.assign({}, x, { fran: x.when, alla: x.frigate ? [x.frigate] : [] })); });
     let dag = '';
-    const rader = l.slice(0, 60).map(x => { const d = new Date(x.when), ds = d.toDateString(), rub = ds !== dag ? `<div class="hand-dag">${ds === idag ? 'Idag' : 'Igår'}</div>` : ''; dag = ds;
+    const rader = l.slice(0, 60).map((x, ri) => { const d = new Date(x.when), ds = d.toDateString(), rub = ds !== dag ? `<div class="hand-dag">${ds === idag ? 'Idag' : 'Igår'}</div>` : ''; dag = ds;
       const n = x.alla.length, [vad, var_] = x.frigate ? x.titel.split(' · ') : [x.titel, ''];
       const titel = x.frigate ? `${vad}${n > 1 ? ` ×${n}` : ''}` : x.titel, sub = x.frigate ? [var_, n > 1 ? `${hm(new Date(x.fran))}–${hm(d)}` : x.sub].filter(Boolean).join(' · ') : x.sub;
-      const inne = `<span class="tid">${hm(d)}</span><span class="hik" style="--hf:${x.f}">${ik(x.ikon, 16)}</span><span class="htx"><b>${esc(titel)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>`;
-      return rub + (x.frigate ? `<button class="hand-rad" data-a="frigate" data-v="${esc(x.frigate.id)}">${inne}<span class="hand-bilder">${x.alla.slice(0, 3).filter(e => e.has_snapshot !== false).reverse().map(e => `<img alt="" loading="lazy" src="${A.frigateUrl(k, e.id, 'thumbnail.jpg')}">`).join('')}</span></button>`
-        : `<button class="hand-rad" data-a="info" data-e="${x.id}">${inne}</button>`); }).join('');
+      const inne = `<span class="tid">${hm(d)}</span><span class="hik ${ri === 0 && Date.now() - x.when < 15 * 6e4 ? 'farsk' : ''}" style="--hf:${x.f}">${ik(x.ikon, 16)}</span><span class="htx"><b>${esc(titel)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>`;
+      return rub + (x.frigate ? `<button class="hand-rad" style="--i:${ri}" data-a="frigate" data-v="${esc(x.frigate.id)}">${inne}<span class="hand-bilder">${x.alla.slice(0, 3).filter(e => e.has_snapshot !== false).reverse().map(e => `<img alt="" loading="lazy" onerror="this.remove()" src="${A.frigateUrl(k, e.id, 'thumbnail.jpg')}">`).join('')}</span></button>`
+        : `<button class="hand-rad" style="--i:${ri}" data-a="info" data-e="${x.id}">${inne}</button>`); }).join('');
     // Aktivitet per timme senaste dygnet
     const nuH = new Date(); nuH.setMinutes(0, 0, 0); const t0 = +nuH - 23 * 36e5, per = Array(24).fill(0);
     alla.forEach(x => { const i = Math.floor((x.when - t0) / 36e5); if (i >= 0 && i < 24) per[i]++; });
-    const mx = Math.max(1, ...per), stapel = `<div class="hand-akt">${per.map((v, i) => `<i style="height:${Math.max(6, v / mx * 100).toFixed(0)}%" class="${v ? 'har' : ''} ${i === 23 ? 'nu' : ''}" title="${hh(new Date(t0 + i * 36e5))}: ${v}"></i>`).join('')}</div>
+    const mx = Math.max(1, ...per), stapel = `<div class="hand-akt">${per.map((v, i) => `<i style="height:${Math.max(6, v / mx * 100).toFixed(0)}%;--i:${i}" class="${v ? 'har' : ''} ${i === 23 ? 'nu' : ''}" title="${hh(new Date(t0 + i * 36e5))}: ${v}"></i>`).join('')}</div>
       <div class="hand-akt-t"><span>${hh(new Date(t0))}</span><span>${hh(new Date(t0 + 12 * 36e5))}</span><span>Nu</span></div>`;
     return kh('mdi:history', 'Händelser', '<span class="pill">24 h</span>') + stapel + `<div class="hand-filter">${FL.map(([v, t]) => `<button class="${f === v ? 'pa' : ''}" data-a="handfilter" data-v="${v}">${t}</button>`).join('')}</div>
       <div class="hand-lista">${rader || (A.hand.t ? tom(f === 'alla' ? 'Inget har hänt det senaste dygnet' : 'Inga händelser här', 'mdi:history') : '<div class="dim">Hämtar …</div>')}</div>`;
@@ -3096,12 +3974,12 @@ if (!window.Aura || window.Aura.v !== VER) {
     const e = A.hand.frigate.find(x => x.id === id);
     if (!e) return;
     document.getElementById('aura-frigate')?.remove();
-    const mork = k.tema !== 'ljus', noir = k.tema === 'noir', bg = noir ? '#141210' : mork ? '#111427' : '#FBF9F5', tx = noir ? '#F5EFE6' : mork ? '#EEF0FF' : '#1E1A15', y2 = noir ? '#1E1B17' : mork ? '#1A1E36' : '#F2EDE5';
+    const mork = !A.arLjus(k.tema), noir = /noir|glas|aurora/.test(k.tema), bg = noir ? '#141210' : mork ? '#111427' : '#FBF9F5', tx = noir ? '#F5EFE6' : mork ? '#EEF0FF' : '#1E1A15', y2 = noir ? '#1E1B17' : mork ? '#1A1E36' : '#F2EDE5';
     const kn = k.kameror.find(c => S(c) && (S(c).attributes.camera_name || c.replace('camera.', '')) === e.camera), lab = FRIGATE_ETIKETT[e.label] || e.label, sc = (e.data && e.data.top_score) || e.top_score;
     const m = document.createElement('div');
     m.id = 'aura-frigate';
     m.style.cssText = `position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:rgba(10,8,5,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-family:Manrope,system-ui,sans-serif;color:${tx};padding:12px;`;
-    m.innerHTML = `<div style="width:min(760px,96vw);max-height:94vh;overflow:auto;border-radius:28px;background:${bg};box-shadow:0 40px 100px rgba(0,0,0,.4);padding:16px">
+    m.innerHTML = `<div style="box-sizing:border-box;width:min(760px,100%);max-height:94vh; max-height:calc(100dvh - 24px);overflow:auto;border-radius:28px;background:${bg};box-shadow:0 40px 100px rgba(0,0,0,.4);padding:16px">
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><button data-v="x" style="width:40px;height:40px;border-radius:50%;border:0;background:${y2};color:${tx};font-size:18px;cursor:pointer">✕</button>
         <div><div style="font-size:11.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;opacity:.55">${esc(kn ? namn(kn) : e.camera)} · ${esc(new Date(e.start_time * 1000).toLocaleString('sv-SE', { weekday: 'short', hour: '2-digit', minute: '2-digit' }))}</div>
         <div style="font-size:21px;font-weight:800;letter-spacing:-.03em">${esc(lab)}${sc ? ` <span style="font-size:14px;opacity:.55">${Math.round(sc * 100)} %</span>` : ''}</div></div></div>
@@ -3271,7 +4149,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     const x = k.portar.find(y => y.e === eid), d0 = x && A.portInfo(k, x);
     if (!d0) return;
     document.getElementById('aura-port')?.remove();
-    const mork = k.tema !== 'ljus', noir = k.tema === 'noir';
+    const mork = !A.arLjus(k.tema), noir = /noir|glas|aurora/.test(k.tema);
     const T = noir ? { bg: '#141210', y2: '#1E1B17', tx: '#F5EFE6', dim: 'rgba(245,239,230,.58)', acc: k.accent || '#D4AF7A' } : mork ? { bg: '#111427', y2: '#1A1E36', tx: '#EEF0FF', dim: 'rgba(238,240,255,.58)', acc: k.accent || '#7568FF' }
       : { bg: '#FBF9F5', y2: '#F2EDE5', tx: '#1E1A15', dim: 'rgba(30,26,21,.56)', acc: k.accent || '#B07D3A' };
     let p = d0.p, farg = d0.farg, randig = d0.randig;
@@ -3282,7 +4160,7 @@ if (!window.Aura || window.Aura.v !== VER) {
       #aura-port { position:fixed; inset:0; z-index:10000; display:grid; place-items:center; background:rgba(10,8,5,.42); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); font-family:Manrope,system-ui,sans-serif; color:${T.tx}; animation:ppin .3s ease both; }
       @keyframes ppin { from { opacity:0; } } @keyframes ppupp { from { transform:translateY(40px) scale(.97); opacity:0; } }
       #aura-port * { box-sizing:border-box; } #aura-port button { font:inherit; color:inherit; border:0; background:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
-      .pp { width:min(420px, 94vw); max-height:92vh; overflow-y:auto; padding:22px; border-radius:32px; background:${T.bg}; box-shadow:0 40px 100px rgba(0,0,0,.35); animation:ppupp .45s cubic-bezier(.22,1,.36,1) both; scrollbar-width:none; }
+      .pp { width:min(420px, 94vw); max-height:92vh; max-height:calc(100dvh - 24px); overflow-y:auto; padding:22px; border-radius:32px; background:${T.bg}; box-shadow:0 40px 100px rgba(0,0,0,.35); animation:ppupp .45s cubic-bezier(.22,1,.36,1) both; scrollbar-width:none; }
       @media (max-width:600px) { #aura-port { place-items:end center; } .pp { width:100vw; border-radius:32px 32px 0 0; padding-bottom:calc(22px + env(safe-area-inset-bottom, 0px)); } }
       .pp-topp { display:flex; align-items:center; gap:12px; } .pp-topp small { display:block; font-size:11.5px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:${T.dim}; } .pp-topp b { display:block; font-size:22px; font-weight:800; letter-spacing:-.03em; }
       .pp-x { width:40px; height:40px; border-radius:50%; background:${T.y2} !important; font-size:18px; flex:none; }
@@ -3424,7 +4302,8 @@ if (!window.Aura || window.Aura.v !== VER) {
   };
   // Checklistan i larmkortet: en rad per sort, tryck för att se varje givare
   A.sakOppen = '';
-  A.larmLista = (k, larmSt) => {
+  // Grupperna som ska vara ok innan man larmar (dörrar, garage, rörelse …) med status: ok, varn, inf eller fel
+  A.larmG = (k) => {
     const ej_ = (s) => !s || ['unavailable', 'unknown'].includes(s.state);
     const garage = k.portar.filter(x => x.typ === 'garage').map(x => x.e);
     const G = [
@@ -3436,13 +4315,19 @@ if (!window.Aura || window.Aura.v !== VER) {
       ['givare', 'Brand och vatten', 'mdi:smoke-detector-variant', k.larmgivare, (s) => s.state === 'on', 'LARMAR', () => 'Allt ok'],
       ['kam', 'Kameror', 'mdi:cctv', k.kameror, (s) => s.state === 'off', 'av', (n) => `${n}/${n} online`],
     ].map(([id, namn_, ikon, ids, fel, felTxt, okTxt, info]) => { const l = ids.filter(x => S(x)); return { id, namn: namn_, ikon, l, fel, felTxt, okTxt, info }; }).filter(g => g.l.length);
+    G.forEach(g => { const ej = g.l.filter(x => ej_(S(x))).length, pa = g.l.filter(x => !ej_(S(x)) && g.fel(S(x))).length; g.st = ej ? 'fel' : pa ? (g.info ? 'inf' : 'varn') : 'ok'; });
+    return G;
+  };
+  A.larmLista = (k, larmSt) => {
+    const ej_ = (s) => !s || ['unavailable', 'unknown'].includes(s.state);
+    const G = A.larmG(k);
     if (!G.length) return '';
     const larmat = larmSt.startsWith('armed'), att = A.larmKoll(k).length;
     const kort_ = (id) => namn(id).replace(/\s*(öppning|oppning|kontakt|sensor|contact|opening|occupancy|rörelse|motion)$/i, '');
     return `<div class="rl"><div class="rl-h"><span>${larmat ? 'Bevakas' : 'Redo att larma'}</span>${att ? `<span class="pill varn">${att} att se över</span>` : '<span class="pill ok">Allt ok</span>'}</div>
-      ${G.map(g => { const ej = g.l.filter(x => ej_(S(x))), pa = g.l.filter(x => !ej_(S(x)) && g.fel(S(x))), oppen = A.sakOppen === g.id;
+      ${G.map((g, gi) => { const ej = g.l.filter(x => ej_(S(x))), pa = g.l.filter(x => !ej_(S(x)) && g.fel(S(x))), oppen = A.sakOppen === g.id;
         const status = ej.length ? `<em class="fel">${ej.length === 1 ? esc(kort_(ej[0])) : ej.length} svarar inte</em>` : pa.length ? `<em class="${g.info ? 'inf' : 'varn'}">${pa.length === 1 ? `${esc(kort_(pa[0]))} ${g.felTxt}` : `${pa.length} ${g.felTxt}`}</em>` : `<em class="ok">${g.okTxt(g.l.length)}</em>`;
-        return `<button class="rl-rad ${oppen ? 'oppen' : ''}" data-a="sakgrupp" data-v="${g.id}">${ik(g.ikon, 17)}<b>${g.namn}</b>${status}${ik(oppen ? 'mdi:chevron-up' : 'mdi:chevron-down', 15)}</button>
+        return `<button class="rl-rad ${oppen ? 'oppen' : ''}" style="--i:${gi}" data-a="sakgrupp" data-v="${g.id}"><span class="rl-ik ${g.st}">${ik(g.ikon, 16)}</span><b>${g.namn}</b>${status}${ik(oppen ? 'mdi:chevron-up' : 'mdi:chevron-down', 15)}</button>
           ${oppen ? `<div class="rl-lista">${g.l.map(id => { const st = S(id), f_ = ej_(st) ? 'fel' : g.fel(st) ? (g.info ? 'inf' : 'varn') : 'ok';
             return `<button data-a="info" data-e="${id}"><i class="${f_}"></i><span>${esc(kort_(id))}</span><small>${ej_(st) ? 'svarar inte' : g.fel(st) ? g.felTxt : 'ok'} · ${sedan(Date.parse(st.last_changed)).replace(' sedan', '')}</small></button>`; }).join('')}</div>` : ''}`; }).join('')}</div>`;
   };
@@ -3470,7 +4355,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     const senast = (A.hand.frigate || []).filter(e => e.camera === h.kn).sort((x, y) => y.start_time - x.start_time)[0];
     const LAB = { person: 'Person', car: 'Bil', dog: 'Hund', cat: 'Katt', bicycle: 'Cykel' };
     return kh('mdi:cctv', 'Kameror', `<span class="pill">${l.filter(id => info(id).on).length} av ${l.length} online</span>`) + `
-      <div class="kam-huvud"><button class="kam stor" data-a="info" data-e="${huvud}">${h.on && h.src ? `<img alt="" src="${esc(h.src)}" data-still="${esc(h.src)}">` : `<div class="kam-av">${ik('mdi:cctv-off', 34)}Offline</div>`}
+      <div class="kam-huvud"><button class="kam stor ${h.person ? 'person' : ''}" data-a="info" data-e="${huvud}">${h.on && h.src ? `<img alt="" src="${esc(h.src)}" data-still="${esc(h.src)}">` : `<div class="kam-av">${ik('mdi:cctv-off', 34)}Offline</div>`}${h.on ? '<i class="kam-hud"></i>' : ''}
         <div class="kam-over">${h.on ? `<span class="live ${h.person ? 'person' : ''}">${h.person ? 'PERSON' : 'LIVE'}</span>` : '<span></span>'}
           <div><div class="kam-namn">${esc(h.namn)}</div>${senast ? `<div class="kam-sen">${LAB[senast.label] || senast.label} ${hm(new Date(senast.start_time * 1000))}</div>` : ''}</div></div></button></div>
       ${l.length > 1 ? `<div class="kam-tumm" style="--n:${Math.min(l.length, 4)}">${l.slice(0, 4).map(id => { const t = info(id);
@@ -3574,6 +4459,19 @@ if (!window.Aura || window.Aura.v !== VER) {
     // UV
     const uv = tim.slice(0, 12).reduce((m, f) => (f.uv_index || 0) > (m.uv_index || 0) ? f : m, { uv_index: a.uv_index || 0 });
     if ((uv.uv_index || 0) >= 3) add('mdi:sunglasses', 'var(--varn)', `UV-index ${Math.round(uv.uv_index)}${uv.datetime ? ' ' + kl(uv) : ''} – tänk på solskyddet.`);
+    // Extra från SMHI Alerts (sensorerna heter som varningssensorn + _namn, t.ex. sensor.smhi_alerts_vastra_gotalands_lan_asksannolikhet)
+    if (k.varning) { const x = (n) => tal(k.varning + '_' + n), xs = (n) => S(k.varning + '_' + n);
+      const ask = x('asksannolikhet'); if (ask != null && ask >= 30 && !ut.some(p => /åska/i.test(p.txt))) add('mdi:weather-lightning', ask >= 60 ? 'var(--fel)' : 'var(--varn)', `${ask >= 60 ? 'Stor' : 'Viss'} risk för åska, ${Math.round(ask)} %.`);
+      const frus = x('sannolikhet_for_frusen_nederbord'), nsl = x('nederbordssannolikhet');
+      if (frus != null && frus >= 50 && (nsl == null || nsl >= 20) && !ut.some(p => /halk/i.test(p.txt))) add('mdi:car-traction-control', 'var(--varn)', `${Math.round(frus)} % risk för frusen nederbörd – det kan bli halt.`);
+      const byS = xs('hogsta_vindbyprognos_kommande_24_timmar'), by = byS ? tillMs(tal(byS.entity_id), byS.attributes.unit_of_measurement) : null;
+      if (by != null && by >= 15 && !ut.some(p => /byar|vind/i.test(p.txt))) add('mdi:weather-windy-variant', by >= 21 ? 'var(--fel)' : 'var(--varn)', `Vindbyar upp till ${Math.round(by)} m/s det närmaste dygnet.`);
+      const djup = x('observerat_snodjup'), ny = x('analyserad_snomangdsforandring_senaste_timmen');
+      if (ny != null && ny >= .5) add('mdi:snowflake-alert', 'var(--info)', `${kr(ny, 1)} cm nysnö senaste timmen${djup ? `, ${Math.round(djup)} cm totalt` : ''}.`);
+      else if (djup != null && djup >= 1) add('mdi:snowflake', 'var(--info)', `${Math.round(djup)} cm snö på marken.`);
+      const brand = Math.max(x('grasbrandsrisk') ?? -1, x('skogsbrandsrisk') ?? -1);
+      if (brand >= 4) add('mdi:fire-alert', brand >= 5 ? 'var(--fel)' : 'var(--varn)', `${brand >= 5 ? 'Mycket hög' : 'Hög'} brandrisk i skog och mark – var försiktig med eld och grill.`);
+    }
     // Imorgon jämfört med idag
     if (dag.length > 1 && dag[0].temperature != null && dag[1].temperature != null) {
       const d = Math.round(dag[1].temperature - dag[0].temperature);
@@ -3629,14 +4527,14 @@ if (!window.Aura || window.Aura.v !== VER) {
     const x0 = Math.floor(xf) - 1, y0 = Math.floor(yf) - 1, px = (xf - x0) * 256, py = (yf - y0) * 256, sk = 1.6, W = el.clientWidth || 264, H = el.clientHeight || 210;
     lagr.style.transform = `translate(${(W / 2 - px * sk).toFixed(1)}px, ${(H / 2 - py * sk).toFixed(1)}px) scale(${sk})`;
     const rutor = (url) => [0, 1, 2].map(j => [0, 1, 2].map(i => `<img src="${url(x0 + i, y0 + j)}" style="left:${i * 256}px;top:${j * 256}px" alt="" decoding="async">`).join('')).join('');
-    let html = `<div class="radar-bas">${rutor((x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${A.k.tema === 'ljus' ? 'World_Light_Gray_Base' : 'World_Dark_Gray_Base'}/MapServer/tile/${z}/${y}/${x}`)}</div>`;
+    let html = `<div class="radar-bas">${rutor((x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${A.arLjus(A.k.tema) ? 'World_Light_Gray_Base' : 'World_Dark_Gray_Base'}/MapServer/tile/${z}/${y}/${x}`)}</div>`;
     lagr.innerHTML = html;
     try {
       const r = await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json(), past = (r.radar && r.radar.past) || [], fr = past.concat((r.radar && r.radar.nowcast) || []).slice(-10);
       if (!fr.length) throw new Error('inga bilder');
       const sista = past.length ? past[past.length - 1].time : 0;
       lagr.insertAdjacentHTML('beforeend', fr.map(f => `<div class="radar-ram" data-t="${f.time}">${rutor((x, y) => `${r.host}${f.path}/256/${z}/${x}/${y}/2/1_1.png`)}</div>`).join('')
-        + `<div class="radar-namn">${rutor((x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${A.k.tema === 'ljus' ? 'World_Light_Gray_Reference' : 'World_Dark_Gray_Reference'}/MapServer/tile/${z}/${y}/${x}`)}</div>`);
+        + `<div class="radar-namn">${rutor((x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${A.arLjus(A.k.tema) ? 'World_Light_Gray_Reference' : 'World_Dark_Gray_Reference'}/MapServer/tile/${z}/${y}/${x}`)}</div>`);
       const ramar = [...lagr.querySelectorAll('.radar-ram')];
       tl.innerHTML = ramar.map(() => '<i></i>').join('');
       let i = ramar.length - 1, vanta = 0;
@@ -3677,25 +4575,235 @@ if (!window.Aura || window.Aura.v !== VER) {
       ${(() => { return pl.length ? `<div class="vk-pollen"><div class="vk-pollen-t">${ik('mdi:flower-pollen-outline', 16)}Pollen i luften</div>${pl.map(p => `<div class="pol" data-a="info" data-e="${p.id}"><b style="font-weight:800;font-size:13px">${esc(p.namn)}</b>
         <span class="m">${[1, 2, 3, 4, 5, 6].map(j => `<i style="${j <= p.n ? `background:${polF(p.n)}` : ''}"></i>`).join('')}</span><span class="n" style="color:${polF(p.n)}">${POLNIVA[p.n]}</span></div>`).join('')}</div>` : ''; })()}`;
   };
+  // ═════════════ Levande väderlandskap: ljuset följer solen, vädret och vinden, husets fönster följer lamporna ═════════════
+  A.landskap = (() => {
+  const hx = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const tillHex = (a) => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  const mix = (a, b, t) => { const A = hx(a), B = hx(b); return tillHex(A.map((v, i) => v + (B[i] - v) * t)); };
+  // Gråare (molnigt väder tar bort mättnaden)
+  const gra = (c, t) => { const [r, g, b] = hx(c), l = r * .3 + g * .59 + b * .11; return tillHex([r + (l - r) * t, g + (l - g) * t, b + (l * 1.05 - b) * t]); };
+  const kl01 = (v) => Math.max(0, Math.min(1, v));
+  let fro = 7; const rnd = () => (fro = (fro * 16807) % 2147483647) / 2147483647;
+
+  // Dygnets ljus efter solens höjd (grader). himmel = [topp, mitt, horisont]
+  const DYGN = [
+    [-18, ['#050919', '#101A48', '#283A76'], '#1B2752', '#070C20', '#9FB2EE'],
+    [-9,  ['#121946', '#34397A', '#6E6596'], '#33365F', '#0E1228', '#B4A6DC'],
+    [-3,  ['#1E2560', '#77538F', '#F6A47A'], '#4A4266', '#151A2B', '#FFC39B'],
+    [3,   ['#35539F', '#C08680', '#FFC48A'], '#6A6656', '#1D2722', '#FFD6A2'],
+    [12,  ['#2F70C4', '#78AEE0', '#F0E5CF'], '#5F8456', '#1F3626', '#FFEBC8'],
+    [35,  ['#2C77D0', '#6AAAE6', '#DCEEF8'], '#5F8C58', '#203A28', '#FFF1D0'],
+  ];
+  const ljusVid = (e) => { e = Math.max(-18, Math.min(35, e)); let i = 0; while (i < DYGN.length - 2 && e > DYGN[i + 1][0]) i++;
+    const [a, b] = [DYGN[i], DYGN[i + 1]], t = kl01((e - a[0]) / (b[0] - a[0]));
+    return { himmel: a[1].map((c, k) => mix(c, b[1][k], t)), mitt: mix(a[2], b[2], t), land: mix(a[3], b[3], t), ljus: mix(a[4], b[4], t) }; };
+
+  // Vädret: hur grått, hur mörkt, hur mycket moln, nederbörd
+  const VADER = {
+    klart:     { namn: 'Klart', gra: 0, mork: 0, moln: 2, mo: .7 },
+    halvklart: { namn: 'Halvklart', gra: .15, mork: 0, moln: 5, mo: .9 },
+    moln:      { namn: 'Mulet', gra: .6, mork: .06, moln: 9, mo: 1, dold: true },
+    regn:      { namn: 'Regn', gra: .72, mork: .2, moln: 10, mo: .95, dold: true, ned: 'regn' },
+    aska:      { namn: 'Åska', gra: .78, mork: .34, moln: 11, mo: 1, dold: true, ned: 'regn', aska: true },
+    sno:       { namn: 'Snöfall', gra: .35, mork: .06, moln: 6, mo: .6, dold: true, ned: 'sno', sno: true },
+    dimma:     { namn: 'Dimma', gra: .55, mork: 0, moln: 0, mo: 0, dold: true, dimma: true },
+  };
+
+  // ───────── Former ─────────
+  const VAN = [[.36, .52], [.64, .8], [.92, 1]];
+  const gran = (x, y, h, f, sno) => { const b = h * .36; let s = `<path d="M${x} ${y - h}`;
+    VAN.forEach(([n, w]) => s += ` L${x + b * w} ${y - h + h * n} L${x + b * w * .4} ${y - h + h * n - h * .04}`);
+    s += ` L${x + b * .1} ${y} L${x - b * .1} ${y}`;
+    [...VAN].reverse().forEach(([n, w]) => s += ` L${x - b * w * .4} ${y - h + h * n - h * .04} L${x - b * w} ${y - h + h * n}`);
+    s += `Z" fill="${f}"/>`;
+    if (sno) s += VAN.map(([n, w]) => `<path d="M${x - b * w} ${y - h + h * n} Q${x} ${y - h + h * n - h * .1} ${x + b * w} ${y - h + h * n}" stroke="#F2F6FF" stroke-width="${Math.max(1, h * .035)}" stroke-linecap="round" fill="none" opacity=".8"/>`).join('') + `<path d="M${x} ${y - h} l${b * .2} ${h * .16} q${-b * .2} ${-h * .04} ${-b * .4} 0Z" fill="#F2F6FF"/>`;
+    return s; };
+  const spets = (x, y, h, f) => `<path d="M${x.toFixed(1)} ${(y - h).toFixed(1)} L${(x + h * .3).toFixed(1)} ${(y + 1).toFixed(1)} L${(x - h * .3).toFixed(1)} ${(y + 1).toFixed(1)}Z" fill="${f}"/>`;
+  const kurva = (fn, steg = 10) => { let s = `M0 380 L0 ${fn(0).toFixed(1)}`; for (let x = steg; x <= 1000; x += steg) s += ` L${x} ${fn(x).toFixed(1)}`; return s + ' L1000 380Z'; };
+  // Berg med ljus- och skuggsida, ett dominerande och oregelbundna toppar
+  const berg = (pk, ljus, skugga, kap) => { let s = `<path d="M0 380 L${pk.map(q => q.join(' ')).join(' L')} L1000 380Z" fill="${ljus}"/>`;
+    pk.forEach((q, i) => { if (i === 0 || i === pk.length - 1 || q[1] > pk[i - 1][1] || q[1] > pk[i + 1][1]) return; const b = pk[i + 1];
+      s += `<path d="M${q[0]} ${q[1]} L${b[0]} ${b[1]} L${b[0] - (b[0] - q[0]) * .25} 380 L${q[0] + (b[0] - q[0]) * .1} 380Z" fill="${skugga}"/>`;
+      if (kap) { const a = pk[i - 1], hojd = Math.min(a[1], b[1]) - q[1], k = Math.min(.42, 26 / Math.max(hojd, 1) + .12), L = [q[0] + (a[0] - q[0]) * k, q[1] + (a[1] - q[1]) * k], R = [q[0] + (b[0] - q[0]) * k, q[1] + (b[1] - q[1]) * k];
+        s += `<path d="M${q[0]} ${q[1]} L${R[0].toFixed(1)} ${R[1].toFixed(1)} L${(R[0] - 6).toFixed(1)} ${(R[1] - 4).toFixed(1)} L${q[0] + 3} ${(R[1] + 2).toFixed(1)} L${((q[0] + L[0]) / 2).toFixed(1)} ${(L[1] - 3).toFixed(1)} L${L[0].toFixed(1)} ${L[1].toFixed(1)}Z" fill="${kap}" opacity=".92"/>`; } });
+    return s; };
+  const FJARR = [[0,216],[50,198],[96,210],[150,180],[196,194],[252,158],[300,178],[340,170],[392,138],[440,126],[478,100],[522,140],[566,124],[606,166],[650,202],[700,196],[752,210],[810,200],[862,158],[912,172],[958,142],[1000,166]];
+  const NARA = [[0,232],[60,214],[128,228],[196,204],[262,222],[330,210],[420,230],[500,208],[566,220],[640,206],[712,224],[790,210],[860,222],[930,200],[1000,214]];
+
+  // Modernt hus: mörk bottenvåning med glas, vit övervåning som kragar ut, platta tak och trädäck
+  function hus(X, Y, o) {
+    const { u, land, morker, lampor, sno, hH } = o, m = morker * .55;
+    const mork = mix('#2A2D33', land, m * .6), vit = mix('#ECE9E3', land, m), tra = mix('#B5814F', land, m), kant = mix('#15171B', land, m * .4);
+    const tand = lampor, glas = tand ? `url(#gl${u})` : `url(#gd${u})`, band = tand ? '#FFD38A' : mix(hH, '#3A4656', .45);
+    let s = `<defs><linearGradient id="gl${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFDFA0"/><stop offset="1" stop-color="#FFB45A"/></linearGradient>
+      <linearGradient id="gd${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${mix(hH, '#FFFFFF', .3)}"/><stop offset=".55" stop-color="${mix(hH, '#2A3442', .55)}"/><stop offset="1" stop-color="${mix(hH, '#2A3442', .75)}"/></linearGradient></defs>`;
+    s += `<rect x="${X}" y="${Y - 22}" width="64" height="22" fill="${mork}"/>`;
+    s += `<g class="${tand ? 'vl-fon' : ''}" ${tand && morker < .3 ? 'opacity=".75"' : ''}><rect x="${X + 5}" y="${Y - 19}" width="40" height="17" fill="${glas}"/>`;
+    s += `<rect x="${X + 20}" y="${Y - 41}" width="62" height="19" fill="${vit}"/><rect x="${X + 27}" y="${Y - 36}" width="48" height="8" fill="${band}"/></g>`;
+    s += `<path d="M${X + 15} ${Y - 19}v17M${X + 25} ${Y - 19}v17M${X + 35} ${Y - 19}v17M${X + 43} ${Y - 36}v8M${X + 59} ${Y - 36}v8" stroke="${kant}" stroke-width="1" opacity=".75"/>`;
+    s += `<rect x="${X + 48}" y="${Y - 19}" width="12" height="19" fill="${tra}"/>` + [0, 1, 2, 3].map(i => `<rect x="${X + 49.5 + i * 3}" y="${Y - 19}" width=".7" height="19" fill="${mix(tra, '#000000', .25)}"/>`).join('');
+    s += `<rect x="${X + 64}" y="${Y - 22}" width="18" height="2.5" fill="#000" opacity=".22"/>`;
+    s += `<rect x="${X - 2}" y="${Y - 23.5}" width="24" height="2" fill="${kant}"/><rect x="${X + 18}" y="${Y - 43}" width="66" height="2.4" fill="${kant}"/>`;
+    if (sno) s += `<rect x="${X + 18}" y="${Y - 45.5}" width="66" height="3" rx="1.5" fill="#F4F7FF"/><rect x="${X - 2}" y="${Y - 26}" width="22" height="3" rx="1.5" fill="#F4F7FF"/>`;
+    s += `<rect x="${X - 10}" y="${Y - 1}" width="98" height="2.4" fill="${sno ? '#E8EEFA' : mix(tra, '#000000', .3)}"/>`;
+    if (tand && morker > .3) s += `<rect x="${X + 5}" y="${Y + 1.4}" width="40" height="5" fill="#FFC36E" opacity=".25"/>`;
+    return s;
+  }
+
+  // ───────── Landskapet ─────────
+  // e = solens höjd i grader, az = solens riktning, v = väder, vind = m/s, lampor = om husets lampor är tända
+  function landskap({ e, az, v, vind = 3, lampor = true, u = 'a', asp = 2.63, djur = false }) {
+    // Synlig höjd (H) och överkant (yt): ett brett kort visar bara den nedre delen av bilden, så himlen och bergen flyttas ner och bergen blir lägre
+    const H = Math.max(200, Math.min(380, 1000 / asp)), yt = Math.max(0, Math.min(380 - H, 250 - .68 * H)), kf = Math.max(.4, Math.min(1, (236 - (yt + .13 * H)) / 136));
+    const FJ = FJARR.map(([x, y]) => [x, +(236 - (236 - y) * kf).toFixed(1)]), dal = 236 - 31 * kf;
+    const W = VADER[v] || VADER.klart, D = ljusVid(e); fro = 13;
+    const dag = kl01((e + 6) / 16), morker = 1 - dag;
+    const fx = (c) => mix(gra(c, W.gra), '#000000', W.mork);
+    const [hT, hM, hH] = D.himmel.map(fx), mitt = fx(D.mitt), land = fx(D.land), ljus = gra(D.ljus, W.gra * .7);
+    const sno = W.sno, dim = W.dimma;
+    const snoFarg = mix(mix('#FFFFFF', hH, .3), hT, morker * .45);
+    const C = sno ? { fjarr: mix(snoFarg, hH, .4), fjarrS: mix(mix(snoFarg, hH, .4), hT, .32), nara: mix(snoFarg, hH, .22), naraS: mix(mix(snoFarg, hH, .22), hT, .28),
+        kulle: mix(snoFarg, hH, .1), skog: mix(land, hH, .35), fg: snoFarg, fgS: mix(snoFarg, hT, .3), gran: land }
+      : { fjarr: mix(mitt, hH, .62), fjarrS: mix(mix(mitt, hH, .62), land, .16), nara: mix(mitt, hH, .36), naraS: mix(mix(mitt, hH, .36), land, .28),
+        kulle: mix(land, hH, .26), skog: mix(land, hH, .2), fg: land, fgS: mix(land, '#000000', .3), gran: mix(land, '#000000', .35) };
+    if (dim) { C.fjarr = mix(C.fjarr, hH, .85); C.fjarrS = mix(C.fjarrS, hH, .85); C.nara = mix(C.nara, hH, .62); C.naraS = mix(C.naraS, hH, .62); C.kulle = mix(C.kulle, hH, .38); C.skog = mix(C.skog, hH, .45); }
+    const topp = mix(ljus, '#FFFFFF', .5);
+    // Solen rör sig i ett smalt valv ovanför huset, så att den syns även i det smala kortet
+    const sx = 700 + kl01((az - 90) / 180) * 160, sy = Math.max(yt + .2 * H, dal - e * 4.2 * H / 380), syns = e > -4;
+    const solF = mix('#FFE0A8', '#FFF8E2', kl01(e / 20)), solG = mix('#FF9A5E', '#FFE7A0', kl01(e / 15));
+    const vindF = 1 + vind / 4;
+    // Molnen blir gråare och tyngre när det regnar eller åskar
+    const cf = (c) => mix(gra(c, W.gra * .8), hM, W.dold ? .35 + W.mork : 0);
+    // Djur (bara på viloskärmen): platt stil, färgerna följer ljuset och vädret som resten av landskapet
+    const man = new Date().getMonth() + 1, regnar = W.ned === 'regn', D_ = djur && !W.aska;
+    const brun = mix(mix('#6E4C34', land, .28), '#000000', morker * .5), mork_ = mix(mix('#3B2A20', land, .25), '#000000', morker * .45);
+    const ljusB = mix(mix('#D9C3A6', land, .3), '#000000', morker * .5);
+
+    let s = `<svg class="vl-svg" viewBox="0 ${yt.toFixed(1)} 1000 ${H.toFixed(1)}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>
+      <linearGradient id="h${u}" gradientUnits="userSpaceOnUse" x1="0" y1="${yt}" x2="0" y2="380"><stop offset=".1" stop-color="${hT}"/><stop offset=".45" stop-color="${hM}"/><stop offset=".62" stop-color="${hH}"/></linearGradient>
+      <radialGradient id="g${u}"><stop offset="0" stop-color="${solG}" stop-opacity=".8"/><stop offset=".35" stop-color="${solG}" stop-opacity=".24"/><stop offset="1" stop-color="${solG}" stop-opacity="0"/></radialGradient>
+      <radialGradient id="mg${u}"><stop offset="0" stop-color="#B9C8FF" stop-opacity=".45"/><stop offset="1" stop-color="#B9C8FF" stop-opacity="0"/></radialGradient>
+      <radialGradient id="f${u}"><stop offset="0" stop-color="#FFC66E" stop-opacity=".8"/><stop offset=".35" stop-color="#FFAA4A" stop-opacity=".28"/><stop offset="1" stop-color="#FFAA4A" stop-opacity="0"/></radialGradient>
+      <linearGradient id="d${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hH}" stop-opacity="0"/><stop offset=".6" stop-color="${hH}" stop-opacity="${dim ? .9 : .55}"/><stop offset="1" stop-color="${hH}" stop-opacity="0"/></linearGradient>
+      <linearGradient id="s${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(hH, hM, .35)}"/><stop offset="1" stop-color="${mix(hM, hT, .5)}"/></linearGradient>
+      <linearGradient id="c${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${cf(mix(mix(hM, '#FFFFFF', .3), mix(ljus, '#FFFFFF', .55), dag))}"/><stop offset="1" stop-color="${cf(mix(mix(mix(hM, '#FFFFFF', .3), mix(ljus, '#FFFFFF', .55), dag), hT, .45))}"/></linearGradient>
+      <linearGradient id="k${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.kulle}"/><stop offset="1" stop-color="${mix(C.kulle, land, .5)}"/></linearGradient>
+      <linearGradient id="v${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.fg}"/><stop offset="1" stop-color="${C.fgS}"/></linearGradient>
+    </defs><rect width="1000" height="380" fill="url(#h${u})"/>`;
+    // Stjärnor tonar fram när det mörknar
+    const stjO = kl01((-5 - e) / 7) * (W.dold ? .15 : 1);
+    if (stjO > 0) { s += `<g opacity="${stjO.toFixed(2)}">`; for (let i = 0; i < 70; i++) s += `<circle class="vl-stj" style="--t:${(2 + rnd() * 5).toFixed(1)}s;--d:${(-rnd() * 5).toFixed(1)}s" cx="${(rnd() * 1000).toFixed(0)}" cy="${(yt + .06 * H + rnd() * .4 * H).toFixed(0)}" r="${(.4 + rnd() * 1).toFixed(2)}" fill="#fff"/>`; s += `</g>`; }
+    // Månen när solen är nere
+    if (e < -2 && !W.dold) { const mo = kl01((-2 - e) / 6), mx = 812, my = yt + .25 * H;
+      s += `<g opacity="${mo.toFixed(2)}"><circle cx="${mx}" cy="${my}" r="110" fill="url(#mg${u})"/><mask id="m${u}"><rect width="1000" height="380" fill="#fff"/><circle cx="${mx + 9}" cy="${my - 6}" r="15.5" fill="#000"/></mask><circle cx="${mx}" cy="${my}" r="17" fill="#F6F2E4" mask="url(#m${u})"/></g>`; }
+    // Solen: ligger bakom bergen när den är låg, skenet når över bergen
+    const solO = W.dold ? .25 : 1;
+    if (syns) { s += `<g opacity="${solO}"><circle cx="${sx}" cy="${sy}" r="${e < 8 ? 210 : 170}" fill="url(#g${u})"/>`;
+      if (e > 10 && !W.dold) { let r = ''; for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, b = a + .07; r += `M${sx} ${sy} L${(sx + Math.cos(a) * 280).toFixed(0)} ${(sy + Math.sin(a) * 280).toFixed(0)} L${(sx + Math.cos(b) * 280).toFixed(0)} ${(sy + Math.sin(b) * 280).toFixed(0)}Z`; } s += `<path class="vl-stral" d="${r}" fill="#FFF6D8" opacity=".08"/>`; }
+      s += `<circle cx="${sx}" cy="${sy}" r="${e < 8 ? 25 : 23}" fill="${solF}" opacity="${W.dold ? .5 : 1}"/></g>`; }
+    // Moln: volym, färg efter dygnets ljus, fart efter vinden
+    const moln = (x, y, k, o) => { let c = `<g class="vl-moln" style="--t:${((80 + rnd() * 70) / vindF).toFixed(0)}s;--s:${(40 + vind * 6).toFixed(0)}px" opacity="${o.toFixed(2)}" fill="url(#c${u})">`;
+      [[0, 0, 58, 13], [-30, -6, 26, 20], [6, -14, 32, 26], [36, -6, 24, 17]].forEach(([dx, dy, rx, ry]) => c += `<ellipse cx="${(x + dx * k).toFixed(0)}" cy="${(y + dy * k).toFixed(0)}" rx="${(rx * k).toFixed(0)}" ry="${(ry * k).toFixed(0)}"/>`); return c + '</g>'; };
+    if (W.dold && !dim) s += `<rect width="1000" height="200" fill="${mix(hM, '#FFFFFF', dag * .15)}" opacity=".35"/>`;
+    for (let i = 0; i < W.moln; i++) s += moln(30 + rnd() * 940, yt + .16 * H + rnd() * .2 * H, (.55 + rnd() * .75) * Math.sqrt(H / 380), W.mo * (.5 + rnd() * .5));
+    if (D_ && e < -7 && !W.dold) s += `<line class="vl-stjfall" x1="640" y1="${(yt + .12 * H).toFixed(0)}" x2="676" y2="${(yt + .12 * H - 15).toFixed(0)}" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>`;
+    // Fjärran berg och dis
+    s += berg(FJ, C.fjarr, C.fjarrS, topp);
+    // Skenet från en låg sol lägger sig över bergen
+    if (syns && e < 10 && !W.dold) s += `<circle cx="${sx}" cy="${sy}" r="240" fill="url(#g${u})" opacity="${(.55 * kl01((10 - e) / 10)).toFixed(2)}"/>`;
+    s += `<rect y="160" width="1000" height="100" fill="url(#d${u})"/>`;
+    s += berg(NARA, C.nara, C.naraS, sno ? '#FFFFFF' : null);
+    s += `<rect y="204" width="1000" height="70" fill="url(#d${u})" opacity=".8"/>`;
+    if (D_ && e > 2 && !W.ned) { const fg = mix('#2A2438', hM, .25); s += `<g class="vl-fagel" fill="none" stroke="${fg}" stroke-width="1.5" stroke-linecap="round">`;
+      [[0, 0], [16, 7], [-14, 8], [30, 13], [-28, 15]].forEach(([x, y], i) => s += `<path class="vl-ving" style="animation-delay:${(-i * .13).toFixed(2)}s" d="M${x} ${150 + y} l6 -4 l6 4"/>`); s += '</g>'; }
+    // Skogsklädda kullar: tätt på vissa ställen, glest på andra
+    const hy = (x) => 248 + 6 * Math.sin(x / 95) + 4 * Math.sin(x / 37 + 1);
+    s += `<path d="${kurva(hy)}" fill="url(#k${u})"/>`;
+    for (let x = 0; x < 1000; x += 3 + rnd() * 5) { const tat = .5 + .5 * Math.sin(x / 83) * Math.sin(x / 29 + 2); if (rnd() > tat * .95 + .08) continue; s += spets(x, hy(x) + 2, 6 + rnd() * 9 + tat * 9, C.skog); }
+    // Sjön speglar himlen och glittrar i sol- eller månljus
+    const sjo = `M230 270 C300 262 560 260 690 270 C640 281 320 283 230 270Z`;
+    if (!sno) { s += `<path d="${sjo}" fill="url(#s${u})"/>`;
+      if (!W.dold || dim) for (let i = 0; i < 16; i++) { const x = 290 + rnd() * 340, y = 266 + rnd() * 10; s += `<rect class="vl-glit" style="--t:${(3 + rnd() * 4).toFixed(1)}s;--d:${(-rnd() * 6).toFixed(1)}s" x="${x.toFixed(0)}" y="${y.toFixed(1)}" width="${(8 + rnd() * 22).toFixed(0)}" height=".9" rx=".45" fill="${e > -2 ? '#FFF2D6' : '#DDE6FF'}" opacity="${dim ? .3 : 1}"/>`; } }
+    else s += `<path d="${sjo}" fill="${mix(snoFarg, hH, .15)}"/>`;
+    // Dimma: band som driver sakta genom dalen
+    if (dim) for (let i = 0; i < 4; i++) s += `<rect class="vl-dis" style="--t:${30 + i * 9}s" x="-100" y="${200 + i * 26}" width="1200" height="${50 + i * 8}" rx="40" fill="${mix(hH, '#FFFFFF', .15)}" opacity="${(.38 - i * .05).toFixed(2)}"/>`;
+    // Förgrunden: lågt till vänster, en kulle till höger där huset står
+    const fy = (x) => 306 - 62 * Math.exp(-(((x - 842) / 120) ** 2)) + 4 * Math.sin(x / 63);
+    const hx0 = 842, hy0 = fy(842) + 1;
+    let radjur = '';
+    if (D_) {
+      // Änder (inte när sjön är frusen)
+      if (!sno && e > -5) [[455, 272, 1, 34, -3], [500, 276, .85, 41, -17]].forEach(([x, y, k, t, d], i) => s += `<g class="vl-and" style="--t:${t}s;--d:${d}s"><g transform="translate(${x} ${y}) scale(${k})">
+        <path d="M-13 1.5 h24" stroke="${mix(hH, '#FFFFFF', .3)}" stroke-width=".7" opacity=".5"/><ellipse rx="9" ry="3.4" fill="${i ? ljusB : brun}"/><path d="M-9 -1 l-4 -2.5 l1 3z" fill="${i ? ljusB : brun}"/>
+        <circle cx="7" cy="-4.2" r="2.9" fill="${i ? ljusB : mix(mix('#2E6A45', land, .2), '#000000', morker * .5)}"/><path d="M9.5 -4.4 l3.6 .9 l-3.6 .9z" fill="${mix('#D8973A', '#000000', morker * .4)}"/></g></g>`);
+      // Rådjur i gryning och skymning – betar vid kullen nedanför huset
+      if (e > -8 && e < 12 && !regnar) { const rx = 676, ry = fy(676) + 1.5;
+        radjur = `<g fill="${mix(brun, ljusB, .18)}" transform="translate(${rx} ${ry}) scale(1.45) translate(${-rx} ${-ry})"><ellipse cx="${rx + 10}" cy="${ry - 12}" rx="11" ry="5.2"/>
+          <rect x="${rx + 2}" y="${ry - 9}" width="1.6" height="10"/><rect x="${rx + 6}" y="${ry - 8}" width="1.6" height="9"/><rect x="${rx + 14}" y="${ry - 8}" width="1.6" height="9"/><rect x="${rx + 18}" y="${ry - 9}" width="1.6" height="10"/>
+          <ellipse class="vl-svans" style="transform-origin:${rx + 21}px ${ry - 14}px" cx="${rx + 22}" cy="${ry - 13}" rx="1.6" ry="2.4" fill="${ljusB}"/>
+          <g class="vl-betar" style="transform-origin:${rx + 1}px ${ry - 14}px"><path d="M${rx + 3} ${ry - 15} l-6 -9 l3 -1.5 l6 8z"/><ellipse cx="${rx - 4}" cy="${ry - 25}" rx="4.4" ry="2.8"/>
+            <path d="M${rx - 3} ${ry - 27} l-1 -4 M${rx - 1} ${ry - 27} l1.5 -4" stroke="${brun}" stroke-width="1"/></g></g>`; }
+      // Älgen: kliver förbi längs stranden en gång var sjunde minut (inte mitt i natten)
+      if (e > -10) { const ax = 720, ay = 303, b = mork_, bn = mix(mork_, '#000000', .15);
+        s += `<g class="vl-alg" style="--d:${(-(Date.now() / 1000) % 420).toFixed(0)}s"><g fill="${b}">
+          <g class="vl-ben" style="transform-origin:${ax + 2}px ${ay - 22}px"><rect x="${ax + 1}" y="${ay - 22}" width="2.6" height="22" fill="${bn}"/></g>
+          <g class="vl-ben b" style="transform-origin:${ax + 8}px ${ay - 22}px"><rect x="${ax + 7}" y="${ay - 22}" width="2.6" height="22"/></g>
+          <g class="vl-ben b" style="transform-origin:${ax + 24}px ${ay - 22}px"><rect x="${ax + 23}" y="${ay - 22}" width="2.6" height="22" fill="${bn}"/></g>
+          <g class="vl-ben" style="transform-origin:${ax + 30}px ${ay - 22}px"><rect x="${ax + 29}" y="${ay - 22}" width="2.6" height="22"/></g>
+          <path d="M${ax - 1} ${ay - 20} C${ax - 2} ${ay - 32} ${ax + 4} ${ay - 37} ${ax + 12} ${ay - 36} C${ax + 22} ${ay - 35} ${ax + 30} ${ay - 34} ${ax + 33} ${ay - 29} C${ax + 35} ${ay - 24} ${ax + 33} ${ay - 19} ${ax + 30} ${ay - 18} L${ax + 2} ${ay - 18}Z"/>
+          <g class="vl-nick" style="transform-origin:${ax + 1}px ${ay - 31}px"><path d="M${ax + 2} ${ay - 33} L${ax - 8} ${ay - 33} C${ax - 12} ${ay - 32} ${ax - 13} ${ay - 28} ${ax - 11} ${ay - 26} L${ax - 6} ${ay - 25} C${ax - 4} ${ay - 25} ${ax} ${ay - 27} ${ax + 2} ${ay - 28}Z"/>
+            <path d="M${ax - 6} ${ay - 25} l1 5 l1.5 -5z"/><path d="M${ax - 4} ${ay - 34} c-6 -6 -12 -5 -14 -2 c4 0 6 1 8 3 M${ax - 1} ${ay - 34} c4 -7 10 -7 13 -4 c-4 0 -6 1 -8 4" stroke="${mix(b, ljusB, .35)}" stroke-width="2.2" fill="none" stroke-linecap="round"/></g></g></g>`; }
+    }
+    s += `<path d="${kurva(fy, 8)}" fill="url(#v${u})"/>` + radjur;
+    if (lampor && morker > .3) s += `<g opacity="${kl01((morker - .3) / .4).toFixed(2)}"><ellipse cx="${hx0}" cy="${hy0 + 4}" rx="130" ry="28" fill="url(#f${u})"/><circle cx="${hx0 - 6}" cy="${hy0 - 22}" r="72" fill="url(#f${u})" opacity=".7"/></g>`;
+    s += `<g transform="translate(${hx0} ${hy0}) scale(1.35) translate(${-hx0} ${-hy0})">${hus(hx0 - 42, hy0, { u, land, morker, lampor, sno, hH })}</g>`;
+    // Granar som ramar in, de gungar i blåsten
+    const a = vind >= 5 ? Math.min(3.2, (vind - 3) / 4) : 0;
+    [[22, 380, 180], [70, 386, 140], [118, 384, 102], [176, 382, 74], [930, 306, 80], [960, 318, 122], [998, 326, 150], [760, 290, 40], [779, 294, 54]].forEach(([x, y, h], i) => {
+      const g = gran(x, y, h, C.gran, sno); s += a ? `<g class="vl-svaj" style="--a:${(a * (h > 100 ? 1 : .7)).toFixed(2)}deg;--t:${(2.4 + (i % 3) * .5).toFixed(1)}s;--d:${(-i * .37).toFixed(2)}s">${g}</g>` : g; });
+    if (D_) {
+      if (e < -6) s += `<g fill="#F4D47A"><circle class="vl-blink" cx="66" cy="318" r="1.7"/><circle class="vl-blink" cx="72" cy="318" r="1.7"/></g>`;
+      if (sno && e > -8) { const hf = mix('#F4F1EC', '#000000', morker * .45); s += `<g class="vl-hare"><g class="vl-hopp" fill="${hf}"><ellipse cx="300" cy="340" rx="6" ry="4"/><circle cx="305" cy="336" r="2.8"/>
+        <path d="M304 334 l-1 -7 l1.6 0 l.6 6 M306.5 334 l1.5 -6.5 l1.5 .3 l-1.4 6.6" stroke="${hf}" stroke-width="1.4"/><circle cx="294" cy="339" r="1.8" fill="#fff"/></g></g>`; }
+      if (man >= 6 && man <= 8 && e < -3 && !W.ned) for (let i = 0; i < 12; i++) s += `<circle class="vl-eld" style="--t:${(3 + rnd() * 4).toFixed(1)}s;--d:${(-rnd() * 5).toFixed(1)}s" cx="${(220 + rnd() * 520).toFixed(0)}" cy="${(268 + rnd() * 34).toFixed(0)}" r="1.3" fill="#E8FF9A"/>`;
+    }
+    if (dim) s += `<rect class="vl-dis" style="--t:46s" x="-100" y="290" width="1200" height="70" rx="40" fill="${mix(hH, '#FFFFFF', .2)}" opacity=".22"/>`;
+    // Regn som lutar efter vinden, snö som driver
+    if (W.ned === 'regn') { const dx = -(20 + vind * 9); for (let i = 0; i < (W.aska ? 90 : 70); i++) { const x = rnd() * (1000 - dx * 1.2); s += `<line class="vl-dropp" style="--t:${(.5 + rnd() * .35).toFixed(2)}s;--d:${(-rnd()).toFixed(2)}s;--dx:${dx}px" x1="${x.toFixed(0)}" y1="0" x2="${(x + dx * .045).toFixed(1)}" y2="17" stroke="#DCE8F6" stroke-opacity="${(.18 + rnd() * .32).toFixed(2)}" stroke-width="1.1"/>`; } }
+    if (W.ned === 'sno') { const dx = -vind * 14; for (let i = 0; i < 80; i++) s += `<circle class="vl-flinga" style="--t:${((7 + rnd() * 8) / (1 + vind / 12)).toFixed(1)}s;--d:${(-rnd() * 15).toFixed(1)}s;--dx:${dx}px" cx="${(rnd() * (1000 - dx)).toFixed(0)}" cy="0" r="${(.7 + rnd() * 2).toFixed(1)}" fill="#fff" opacity="${(.4 + rnd() * .55).toFixed(2)}"/>`; }
+    // Åska: en blixt och ett kort ljussken då och då
+    if (W.aska) s += `<path class="vl-blixt" transform="translate(0 ${(yt * .8).toFixed(0)})" d="M318 70 L296 132 L312 132 L290 196 L336 118 L318 118 L338 70Z" fill="#F4F0FF"/><rect class="vl-blixtljus" width="1000" height="380" fill="#DCD8FF" opacity="0" style="mix-blend-mode:screen"/>`;
+    return { svg: s + '</svg>', fg: sno ? mix(land, hH, .25) : C.fgS };
+  }
+    return landskap;
+  })();
   R.vnu = (_, k) => {
     const w = S(k.vader);
     if (!w) return tom('Hittar inte vädret – ändra _vader i mitt_hem', 'mdi:weather-cloudy-alert');
-    const a = w.attributes, natt = S('sun.sun') && S('sun.sun').state === 'below_horizon', dag = A.prognos(k.vader, 'daily')[0] || {};
+    const a = w.attributes, dag = A.prognos(k.vader, 'daily')[0] || {}, c = w.state || '';
     const ms = a.wind_speed == null ? null : (a.wind_speed_unit === 'km/h' ? a.wind_speed / 3.6 : a.wind_speed), kanns = a.apparent_temperature ?? a.feels_like;
-    const chip = (i, t, v) => v == null ? '' : `<div class="vchip">${ik(i, 17)}${t} <b>${v}</b></div>`, hi = A.himmel(w.state, natt, k.tema !== 'ljus');
-    const stj = hi.stjarnor ? `<div class="vh-stj">${Array.from({ length: 18 }, (_, i) => `<i style="left:${(i * 37 + 11) % 97}%;top:${(i * 53 + 7) % 70}%;animation-delay:${(i % 6) * .7}s;opacity:${.35 + (i % 4) * .15}"></i>`).join('')}</div>` : '';
-    return `<div class="vh ${hi.ljus ? 'vh-ljus' : 'vh-mork'}"><div class="vh-bg" style="background:${hi.bg}"></div>${stj}<div class="vnu">${A.vikon(w.state, 84, natt)}
-      <div><div class="vnu-plats">${ik('mdi:map-marker-outline', 14)}<span>${esc(k.plats || 'Väder')} · just nu</span></div><div class="vnu-temp">${a.temperature != null ? Math.round(a.temperature) + '°' : '–'}</div><div class="vnu-txt">${A.vtext(w.state)}</div>
-        <div class="dim">${kanns != null ? `Känns som ${Math.round(kanns)}°` : ''}${dag.temperature != null ? `${kanns != null ? ' · ' : ''}H ${Math.round(dag.temperature)}° · L ${Math.round(dag.templow ?? dag.temperature)}°` : ''}</div></div>
-      ${(() => { const vi = A.vind(k), mb = A.smhiS(k, 'cloud_base'), si = A.smhiS(k, 'visibility'), ne = A.smhiS(k, 'precipitation'), inne = tal(k.inne);
-        const vd = A.vadra(k);
-        const l = [chip('mdi:home-thermometer-outline', 'Inne', inne != null ? kr(inne, 1) + '°' : null),
-          vd ? `<button class="vchip vadra" style="--vf:${vd.f}" data-a="vadra">${ik(vd.ikon, 17)}Vädra <b>${vd.f === 'var(--ok)' ? 'Bra nu' : vd.f === 'var(--varn)' ? 'Vänta' : 'Okej'}</b></button>` : '',
-          chip('mdi:weather-windy', 'Vind', vi ? `${Math.round(vi.ms)} m/s ${vi.kort}` : ms == null ? null : `${Math.round(ms)} m/s`), chip('mdi:water-percent', 'Fukt', a.humidity != null ? Math.round(a.humidity) + ' %' : null),
-          chip('mdi:weather-pouring', 'Nederbörd', ne && ne.v > 0 ? kr(ne.v, 1) + ' mm' : null), chip('mdi:sun-wireless-outline', 'UV', a.uv_index ? a.uv_index : null),
-          chip('mdi:gauge', 'Tryck', a.pressure != null ? Math.round(a.pressure) : null), chip('mdi:weather-cloudy-arrow-right', 'Molnbas', mb ? (mb.u === 'km' ? kr(mb.v, 1) + ' km' : Math.round(mb.v) + ' m') : null),
-          chip('mdi:eye-outline', 'Sikt', si ? kr(si.v, 0) + ' km' : null)].filter(Boolean).slice(0, 6);
-        return `<div class="vchips c${Math.min(l.length, 6)}">${l.join('')}</div>`; })()}</div></div>`;
+    // Solens riktiga höjd och riktning (sun.sun), annars en uppskattning från klockan
+    const sol = S('sun.sun'), sa = sol ? sol.attributes : {}, nu = new Date(), h = nu.getHours() + nu.getMinutes() / 60;
+    const e = sa.elevation != null ? +sa.elevation : sol ? (sol.state === 'below_horizon' ? -12 : 20) : 42 * Math.sin(Math.PI * (h - 6) / 12);
+    const az = sa.azimuth != null ? +sa.azimuth : 90 + (h - 6) * 15;
+    const v = /lightning/.test(c) ? 'aska' : /snow/.test(c) ? 'sno' : /rain|pour|hail/.test(c) ? 'regn' : c === 'fog' ? 'dimma' : c === 'cloudy' ? 'moln' : /partly|windy|exceptional/.test(c) ? 'halvklart' : 'klart';
+    const vi = A.vind(k), vind = vi ? vi.ms : ms || 0;
+    // Husets fönster lyser när någon lampa hemma är tänd (utan lampor: när det är mörkt)
+    const alla = A.allaLampor(k), lampor = alla.length ? alla.some(id => A.ljus(id).on) : e < 0;
+    const l = A.landskap({ e, az, v, vind: Math.round(vind), lampor, u: 'vl', asp: A._vlAsp || 2.63 });
+    const mb = A.smhiS(k, 'cloud_base'), si = A.smhiS(k, 'visibility'), ne = A.smhiS(k, 'precipitation'), inne = tal(k.inne), vd = A.vadra(k);
+    const ruta = (t, v, enh) => v == null ? '' : `<div class="vl-vs"><span>${t}</span><b>${v}${enh ? `<small>${enh}</small>` : ''}</b></div>`;
+    const rad = [ruta('Inne', inne != null ? kr(inne, 1) + '°' : null),
+      vd ? `<button class="vl-vs vl-vadra" style="--vf:${vd.f}" data-a="vadra"><span>Vädra</span><b><i></i>${vd.f === 'var(--ok)' ? 'Bra nu' : vd.f === 'var(--varn)' ? 'Vänta' : 'Okej'}</b></button>` : '',
+      ruta('Vind', vi ? Math.round(vi.ms) : ms == null ? null : Math.round(ms), vi ? `m/s ${vi.kort}` : 'm/s'), ruta('Fukt', a.humidity != null ? Math.round(a.humidity) : null, '%'),
+      ruta('Nederbörd', ne && ne.v > 0 ? kr(ne.v, 1) : null, 'mm'), ruta('UV', a.uv_index ? a.uv_index : null),
+      ruta('Tryck', a.pressure != null ? Math.round(a.pressure) : null, 'hPa'), ruta('Molnbas', mb ? (mb.u === 'km' ? kr(mb.v, 1) : Math.round(mb.v)) : null, mb ? (mb.u === 'km' ? 'km' : 'm') : ''),
+      ruta('Sikt', si ? kr(si.v, 0) : null, 'km')].filter(Boolean).slice(0, 6);
+    return `<div class="vland" style="--fg:${l.fg}">${l.svg}
+      <div class="vl-topp"><div class="vl-plats"><i></i>${esc(k.plats || 'Väder')} · just nu</div>
+        <div class="vl-temp">${a.temperature != null ? Math.round(a.temperature) : '–'}<sup>°</sup></div><div class="vl-txt">${A.vtext(w.state)}</div>
+        <div class="vl-sma">${[kanns != null ? `Känns som <b>${Math.round(kanns)}°</b>` : '', dag.temperature != null ? `H <b>${Math.round(dag.temperature)}°</b>&nbsp;&nbsp;L <b>${Math.round(dag.templow ?? dag.temperature)}°</b>` : ''].filter(Boolean).join('<em>·</em>')}</div></div>
+      <div class="vl-rad" style="--n:${rad.length}">${rad.join('')}</div></div>`;
   };
   // ═════════════ Ute idag: bästa tiden ute, vad man ska ha på sig och om det lönar sig att vädra ═════════════
   const nattTim = (d) => { const sol = S('sun.sun'); if (!sol) return d.getHours() < 6 || d.getHours() >= 21; const u = new Date(sol.attributes.next_rising), n = new Date(sol.attributes.next_setting), h = d.getHours() + d.getMinutes() / 60;
@@ -3904,7 +5012,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     const [txt, f] = T[l] || ['Ej ansluten', ''], brygger = l === 'run' || l === 'delayedstart', val = A.kaffeVal && Date.now() - A.kaffeVal.t < 3500 ? A.kaffeVal.prog : '';
     const DR = [['espresso', 'Espresso', 'mdi:coffee-outline'], ['coffee', 'Kaffe', 'mdi:coffee'], ['cappuccino', 'Cappuccino', 'mdi:cup'], ['latte_macchiato', 'Latte', 'mdi:glass-mug-variant']];
     return `<div class="hh">${kh('mdi:coffee-outline', esc(k.kaffeModell || 'Kaffemaskin'), `<div class="knapprad"><span class="pill ${f}">${txt}</span>${strom ? `<button class="vxl ${strom.state === 'on' ? 'pa' : ''}" data-a="tj" data-d="switch.toggle" data-e="${strom.entity_id}"></button>` : ''}</div>`)}
-      <div class="hh-bild">${A.produkt('kaffe', l !== 'off', '', { brygger })}</div>
+      <div class="hh-bild">${A.produkt('kaffe', l !== 'off', '', { brygger, hh: true, lage: l })}</div>
       <div class="drycker">${DR.map(([prog, n, i]) => `<button class="dryck ${val === prog ? 'bekrafta' : ''}" data-a="kaffe" data-v="${prog}" ${l === 'off' || brygger ? 'disabled' : ''}>${ik(i, 20)}<span>${val === prog ? 'Igen!' : n}</span></button>`).join('')}</div></div>`;
   };
   R.dammsugare = (_, k) => {
@@ -3922,9 +5030,9 @@ if (!window.Aura || window.Aura.v !== VER) {
     const knappar = s === 'cleaning' ? knapp('pause', 'mdi:pause', 'Pausa') + knapp('return_to_base', 'mdi:home-import-outline', 'Hem')
       : s === 'returning' ? knapp('pause', 'mdi:pause', 'Stoppa') : knapp('start', 'mdi:play', s === 'paused' ? 'Fortsätt' : 'Städa nu', true) + (s !== 'docked' ? knapp('return_to_base', 'mdi:home-import-outline', 'Hem') : '');
     return `<div class="hh">${kh('mdi:robot-vacuum', esc(x.namn || a.friendly_name || 'Dammsugare'), `<span class="pill ${f}">${txt}</span>`)}${val}
-      <div class="hh-bild" ${x.popup ? `data-a="popup" data-v="${esc(x.popup)}"` : `data-a="info" data-e="${e.entity_id}"`}>${A.produkt('robot', s === 'cleaning')}</div>
+      <div class="hh-bild" ${x.popup ? `data-a="popup" data-v="${esc(x.popup)}"` : `data-a="info" data-e="${e.entity_id}"`}>${A.produkt('robot', s === 'cleaning', '', { hh: true, lage: s, batt })}</div>
       <div class="knapprad" style="margin-bottom:12px">${batt != null ? `${ik('mdi:battery-outline', 18)}<div class="batt"><i style="width:${batt}%;background:${bf}"></i></div><b style="font-size:13px;color:${bf}">${Math.round(batt)} %</b>` : ''}</div>
-      <div class="knapprad">${knappar}${x.popup ? `<button class="knapp" data-a="popup" data-v="${esc(x.popup)}">${ik('mdi:map-outline', 17)}Karta</button>` : ''}</div></div>`;
+      <div class="knapprad">${knappar}${x.popup ? `<button class="knapp" data-a="popup" data-v="${esc(x.popup)}">${ik('mdi:map-outline', 17)}Karta</button>` : S(x.karta) ? `<button class="knapp" data-a="info" data-e="${esc(x.karta)}">${ik('mdi:map-outline', 17)}Karta</button>` : ''}</div></div>`;
   };
   R.vaxter = (_, k) => {
     let torra = 0;
@@ -3933,12 +5041,12 @@ if (!window.Aura || window.Aura.v !== VER) {
       if (x == null) return '';
       const f = x < min ? 'var(--varn)' : x > max ? 'var(--info)' : 'var(--ok)', C = 2 * Math.PI * 16;
       if (x < min) torra++;
-      return `<div class="vx" data-a="info" data-e="${v.sensor}"><svg class="ring" viewBox="0 0 42 42"><circle cx="21" cy="21" r="16" stroke="var(--yta3)"/>
+      return `<div class="vx ${x < min ? 'torr' : ''}" data-a="info" data-e="${v.sensor}">${x < min ? `<span class="vx-dr">${ik('mdi:water', 12)}</span>` : ''}<svg class="ring" viewBox="0 0 42 42"><circle cx="21" cy="21" r="16" stroke="var(--yta3)"/>
         <circle cx="21" cy="21" r="16" stroke="${f}" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - klamp(x, 0, 100) / 100)).toFixed(1)}"/></svg>
         <div><b>${esc(v.namn || namn(v.sensor).replace(/\s*(luftfuktighet|fukt|moisture)$/i, ''))}</b><small>${x < min ? 'Behöver vatten' : x > max ? 'För blöt' : 'Mår bra'}</small></div><span class="p" style="color:${f}">${Math.round(x)}%</span></div>`;
     }).join('');
     return `<div class="hh">${kh('mdi:sprout-outline', 'Växter', `<span class="pill ${torra ? 'varn' : 'ok'}">${torra ? `${torra} törstiga` : 'Alla mår bra'}</span>`)}
-      <div class="hh-bild" style="flex:.8">${A.produkt('vaxt', true)}</div><div>${rader || tom('Inga växtsensorer', 'mdi:sprout')}</div></div>`;
+      <div class="hh-bild" style="flex:.8">${A.produkt('vaxt', true, '', { hh: true, torst: torra })}</div><div>${rader || tom('Inga växtsensorer', 'mdi:sprout')}</div></div>`;
   };
   R.kalender = (_, k) => {
     const ids = (k.kalendrar.length ? k.kalendrar : Object.keys(A.hass.states).filter(id => id.startsWith('calendar.'))).filter(id => S(id));
@@ -3952,6 +5060,406 @@ if (!window.Aura || window.Aura.v !== VER) {
         dag = ds; return `${rub}<div class="hand"><span class="t">${e.heldag ? 'Heldag' : hm(s)}</span><span class="s" style="background:${e.farg}"></span><div style="min-width:0"><b>${esc(e.titel)}</b>${e.plats ? `<small>${esc(e.plats)}</small>` : ''}</div></div>`; }).join('')
         || tom('Inget inbokat', 'mdi:calendar-check-outline'); }
     return kh('mdi:calendar-blank-outline', 'Idag & imorgon') + inne;
+  };
+  // ═════════════ Att handla: ICA-listan (todo från ICA Lists) sorterad i butiksordning, med förpackningsbilder och streckkodsskanning ═════════════
+  // ICA skickar inga avdelningar, så Aura gissar avdelning utifrån namnet (kontrolleras i den här ordningen)
+  const AVD = [
+    ['hushall', 'Hushåll', 'mdi:spray-bottle', /toalettpapper|hushållspapper|diskmedel|disktabl|diskborst|disksvamp|tvättmedel|sköljmedel|soppås|fryspås|plastfolie|aluminiumfolie|bakplåtspapper|rengöring|allrent|batteri|glödlamp|tändstick|servett|städ|kaffefilter/],
+    ['hygien', 'Hygien & apotek', 'mdi:lotion-outline', /tandkräm|tandborst|schampo|balsam|tvål|duschcreme|deodorant|\bdeo\b|bomull|plåster|alvedon|ipren|rakhyvel|binda|tampong|hudkräm|solkräm|\btops\b|munskölj/],
+    ['djur', 'Djur', 'mdi:paw-outline', /kattmat|hundmat|kattsand|djurmat|hundgodis/],
+    ['barn', 'Barn', 'mdi:baby-bottle-outline', /blöj|välling|barnmat|våtservett|napp/],
+    ['frys', 'Fryst', 'mdi:snowflake', /fryst|frysta|glass|pommes|isglass/],
+    ['snacks', 'Godis & snacks', 'mdi:candy-outline', /chips|godis|choklad|popcorn|ostbåg|\bdip\b|snacks|lakrits|tuggummi|marabou/],
+    ['dryck', 'Dryck', 'mdi:bottle-soda-outline', /kaffe|\bte\b|juice|saft|läsk|cola|vatten|(^| )öl( |$)|\bvin\b|cider|energidryck|smoothie|festis|pepsi|fanta|loka|ramlösa/],
+    ['mejeri', 'Mejeri, ost & ägg', 'mdi:cheese', /mjölk|filmjölk|\bfil\b|yoghurt|grädd|crème|creme fraiche|smör|bregott|margarin|ost\b|ostar|(^| )ägg|kvarg|kesella|keso|mozzarella|halloumi|feta|parmesan|havredryck|oatly/],
+    ['kott', 'Kött, fisk & chark', 'mdi:food-steak', /kött|färs|kyckling|fläsk|biff|entrecote|karré|korv|bacon|skinka|salami|kalkon|lamm|\blax|torsk|fisk|räk|tonfisk|sill|pålägg|leverpastej|kassler|filé|köttbullar|hamburgare|högrev|kebab|chorizo/],
+    ['brod', 'Bröd', 'mdi:baguette', /bröd|limpa|fralla|frallor|baguette|tortilla|knäck|bulle|kaka|kakor|kex|ciabatta|skorpor/],
+    ['skafferi', 'Skafferi', 'mdi:pasta', /pasta|spaghetti|makaron|\bris\b|nudlar|mjöl|socker|\bsalt\b|peppar|krydd|buljong|\bfond|konserv|krossade|passerade|bönor|linser|kikärt|olja|vinäger|ketchup|senap|majonnäs|dressing|sylt|honung|müsli|flingor|gröt|havregryn|nötter|mandel|russin|taco|\bsås|soja|curry|kokosmjölk|bakpulver|jäst|vanilj|kakao|pesto|oliver|tomatpuré/],
+    ['frukt', 'Frukt & grönt', 'mdi:food-apple-outline', /banan|äpple|apelsin|citron|lime|päron|druv|melon|bär\b|blåbär|jordgubb|hallon|avokado|tomat|gurk|sallad|paprika|lök|potatis|morot|morötter|broccoli|blomkål|spenat|svamp|champinjon|zucchini|purjo|selleri|rucola|kål|ingefära|chili|basilika|persilja|dill|frukt|grönsak|clementin|mango|kiwi|ananas|rädis|rödbet|sparris|ärter|majs/]];
+  // Ordningen man går i butiken
+  const AVD_ORDNING = ['frukt', 'brod', 'kott', 'mejeri', 'skafferi', 'dryck', 'snacks', 'frys', 'hushall', 'hygien', 'barn', 'djur', 'ovrigt'];
+  const OVRIGT = ['ovrigt', 'Övrigt', 'mdi:basket-outline'];
+  const nrm = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const lasJ = (n, d) => { try { return JSON.parse(localStorage.getItem(n) || '') || d; } catch (e) { return d; } }, sparJ = (n, v) => { try { localStorage.setItem(n, JSON.stringify(v)); } catch (e) {} };
+  A.prod = lasJ('aura.prod', {}); A.handlaHist = lasJ('aura.handlahist', {}); A.kodNamn = lasJ('aura.koder', {});
+  const offKat = (tags) => { const t = (tags || []).join(' ');
+    return /frozen/.test(t) ? 'frys' : /dairies|cheeses|eggs|milks|yogurts|butters/.test(t) ? 'mejeri' : /meats|fishes|seafood|sausages/.test(t) ? 'kott' : /breads/.test(t) ? 'brod'
+      : /fruits|vegetables/.test(t) ? 'frukt' : /beverages|coffees|teas|waters|juices/.test(t) ? 'dryck' : /snacks|sweets|chocolates|candies|chips/.test(t) ? 'snacks' : ''; };
+  A.avdelning = (namn_) => { const n = nrm(namn_), p = A.prod[n], id = (p && p.kat) || (AVD.find(([, , , re]) => re.test(n)) || OVRIGT)[0];
+    return id === 'ovrigt' ? OVRIGT : AVD.find(a => a[0] === id) || OVRIGT; };
+  A.handlaGrupper = (l) => { const g = {}; l.forEach(x => { const a = A.avdelning(x.summary); (g[a[0]] = g[a[0]] || { a, l: [] }).l.push(x); });
+    return AVD_ORDNING.filter(id => g[id]).map(id => g[id]); };
+  // Open Food Facts: sök svenska produkter med förpackningsbild, eller slå upp en streckkod
+  const OFF_F = 'code,product_name,product_name_sv,brands,quantity,image_front_small_url,image_front_url,categories_tags';
+  A.offSok = async (q, n = 12) => { const r = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=${n}&countries_tags_en=sweden&fields=${OFF_F}`);
+    if (!r.ok) throw new Error('OFF ' + r.status); const j = await r.json(); return (j.products || []).filter(x => (x.product_name_sv || x.product_name) && x.image_front_small_url); };
+  A.offKod = async (kod) => { const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(kod)}.json?fields=${OFF_F}`); const j = await r.json(); return j.status === 1 ? j.product : null; };
+  // Namnet som hamnar på ICA-listan, t.ex. "Arla Ekologisk mellanmjölk 1 l"
+  A.offNamn = (x) => { const n = (x.product_name_sv || x.product_name || '').trim(), b = String(x.brands || '').split(',')[0].trim();
+    return `${b && !nrm(n).includes(nrm(b)) ? b + ' ' : ''}${n}${x.quantity && !nrm(n).includes(nrm(x.quantity)) ? ' ' + x.quantity : ''}`.replace(/\s+/g, ' ').trim(); };
+  // Varor som inte valts ur sökningen får en bild om ett säkert namnmatchande paket finns (lugnt tempo: Open Food Facts tillåter få sökningar i minuten)
+  A._autoKo = []; A._autoN = 0;
+  A.prodAutoKo = (l) => { l.forEach(x => { const n = nrm(x.summary); if (n.length >= 3 && !A.prod[n] && !A._autoKo.includes(n)) A._autoKo.push(n); });
+    if (A._autoT || !A._autoKo.length || A._autoN > 60) return;
+    A._autoT = setTimeout(async () => { A._autoT = 0; const n = A._autoKo.shift(); if (!n || A.prod[n]) return A.prodAutoKo([]); A._autoN++;
+      try { const ord = n.replace(/\d+\s*(st|kg|g|l|dl|cl|pack|-pack)\b/g, '').trim(), forsta = ord.split(' ').find(w => w.length >= 3) || ord;
+        const tr = (await A.offSok(ord, 6)).find(x => nrm(x.product_name_sv || x.product_name).includes(forsta));
+        A.prod[n] = tr ? { img: tr.image_front_small_url, kat: offKat(tr.categories_tags), auto: 1 } : { miss: 1 }; sparJ('aura.prod', A.prod); A.patchaSnart(); }
+      catch (e) { A._autoKo.push(n); A._autoFel = (A._autoFel || 0) + 1; }
+      A.prodAutoKo([]); }, A._autoFel ? Math.min(120e3, 15e3 * A._autoFel) : A._autoN ? 7000 : 800); };
+  A.hlVantar = [];
+  A.hlPoster = (id) => { const p = A.todo[id]; if (!p) return p; const har = new Set(p.map(x => nrm(x.summary)));
+    A.hlVantar = A.hlVantar.filter(v => Date.now() - v.t < 10 * 6e4 && !(v.id === id && har.has(nrm(v.namn))));
+    return [...A.hlVantar.filter(v => v.id === id).map(v => ({ uid: 'vantar:' + v.t, summary: v.namn, status: 'needs_action', vantar: true })), ...p]; };
+  A.handlaLagg = async (k, namn_, prod, tillLista) => {
+    const t = String(namn_ || '').trim(); if (!t || !(tillLista || A.hlId(k))) return;
+    const n = nrm(t); if (prod) { A.prod[n] = { img: prod.image_front_small_url || prod.image_front_url, kat: offKat(prod.categories_tags), kod: prod.code }; sparJ('aura.prod', A.prod); }
+    const h = A.handlaHist[n] || { n: 0, namn: t }; h.n++; h.t = Date.now(); h.namn = t; A.handlaHist[n] = h; sparJ('aura.handlahist', A.handlaHist);
+    const lid = tillLista || A.hlId(k), v = { id: lid, namn: t, t: Date.now() }; A.hlVantar.push(v); A.patchaSnart(); A.vibb(8);
+    const ok = await A.hass.callService('todo', 'add_item', { entity_id: lid, item: t }).then(() => true, (e) => { A.meddela('Kunde inte lägga till ' + t + ((e && e.message) ? ': ' + e.message : '')); return false; });
+    if (!ok) { A.hlVantar = A.hlVantar.filter(x => x !== v); A.patchaSnart(); return; }
+    A.todoUppd(lid); [5, 20, 60].forEach(sek => setTimeout(() => A.todoUppd(lid), sek * 1000));
+  };
+  A.handlaVanliga = (k) => { const pa = new Set((A.hlPoster(A.hlId(k)) || []).filter(x => x.status !== 'completed').map(x => nrm(x.summary)));
+    const egna = Object.entries(A.handlaHist).sort((a, b) => b[1].n - a[1].n || b[1].t - a[1].t).map(([, h]) => h.namn);
+    return [...new Set([...egna, 'Mjölk', 'Bröd', 'Ägg', 'Smör', 'Bananer', 'Kaffe', 'Ost', 'Yoghurt', 'Pasta', 'Tomater'])].filter(x => !pa.has(nrm(x))).slice(0, 12); };
+  A.handlaBild = (x, px) => { const p = A.prod[nrm(x.summary)], a = A.avdelning(x.summary);
+    return p && p.img ? `<span class="hl-bild" style="background-image:url('${esc(p.img)}')"></span>` : `<span class="hl-bild ik">${ik(a[2], px)}</span>`; };
+  const hlRad = (x, klar, i) => `<button class="hl-rad ${klar ? 'klar' : ''} ${x.vantar ? 'vantar' : ''}" style="--i:${i || 0}" ${x.vantar ? 'disabled' : 'data-a="handla"'} data-u="${esc(x.uid)}" data-k="${klar ? 1 : 0}">${A.handlaBild(x, 18)}
+    <span class="hl-n"><b>${esc(x.summary)}</b>${x.description ? `<small>${esc(x.description)}</small>` : ''}${!klar ? hlErbj(x) : ''}</span><span class="hl-box">${x.vantar ? '<i class="hl-snurr"></i>' : ik('mdi:check', 15)}</span></button>`;
+  // "4 för 25 kr" under varan när den (troligen) är på erbjudande – billigaste träffen visas
+  const hlErbjAndra = (x) => (A._hlAndra || []).map(d => { const e = A.erbjFor(x.summary, d); if (!e.length) return '';
+      const b = e.slice().sort((a, c) => (a.pris || 1e9) - (c.pris || 1e9))[0], kc = KEDJOR[d.kedja] || ['?', '#666', '#fff'];
+      return `<em class="hl-erbj hl-erbj2" style="--kb:${kc[1]};--kt:${kc[2]}"><b>${kc[0]}</b>${esc(b.pris != null ? krP(b.pris) : b.prisText || b.text)}${b.text && b.pris != null ? ' ' + esc(b.text) : ''}</em>`; }).join('');
+  const hlErbj = (x) => hlErbjAndra(x) + hlErbjEgen(x);
+  const hlErbjEgen = (x) => { const d = A._hlErbjD; if (!d) return ''; const e = A.erbjFor(x.summary, d); if (!e.length) return '';
+    const b = e.slice().sort((a, c) => (a.pris || 1e9) - (c.pris || 1e9))[0];
+    const t = d.kedja === 'ica' ? (b.text || krP(b.pris)) : [b.pris != null ? krP(b.pris) : b.prisText, b.text].filter(Boolean).join(' ');
+    return `<em class="hl-erbj">${ik('mdi:tag', 11)}${esc(t)}${e.length > 1 ? ` · ${e.length} erbj.` : ''}</em>`; };
+  A.hhFlik = (() => { try { return localStorage.getItem('aura.hhflik') || 'tema'; } catch (e) { return 'tema'; } })();
+  // Förstorat läge: kortet läggs över hela sidan (läget följer med när kortet ritas om)
+  A.hlStor = false;
+  A.hlStorSynk = () => A.kort.forEach(el => { const r = A.rot(el), c = r && r.querySelector('.hlkort'); if (c) c.classList.toggle('stor', A.hlStor); if (r) r.classList.toggle('hlstor-pa', A.hlStor); });
+  A.hlStorByt = (pa) => { A.hlStor = pa; A.hlStorSynk(); A.vibb(8);
+    if (pa && !A._hlEsc) { A._hlEsc = (e) => { if (e.key === 'Escape' && A.hlStor) A.hlStorByt(false); }; window.addEventListener('keydown', A._hlEsc); }
+    A.patchaAlla(); };
+  R.handla = (_, k) => {
+    A.hamtaErbj(); if (A.hlStor) queueMicrotask(A.hlStorSynk);
+    const hx = A.hlAkt(k), L = k.handlaListor || [], ed = A._hlErbjD = A.erbjData(k), alla = A.erbjKallor(k);
+    A._hlAndra = alla.filter(d => !ed || d.id !== ed.id);
+    const butikRad = L.length > 1 ? `<div class="hl-butiker">${L.map((x, j) => { const n = (A.todo[x.e] || []).filter(y => y.status !== 'completed').length;
+        return `<button class="${x === hx ? 'pa' : ''}" data-a="hlval" data-v="${j}">${A.hlKedja(x)}<span>${esc(A.hlButik(x))}</span>${n ? `<i>${n}</i>` : ''}</button>`; }).join('')}</div>`
+      : `<div class="hl-butik">${A.hlKedja(hx)}<span>${esc(A.hlButik(hx))}</span></div>`;
+    L.forEach(x => x !== hx && A.hamtaTodo(x.e));
+    const id = hx.e, kn = `<div class="knapprad">${alla.length ? `<button class="hl-k erbj" data-a="erbj" aria-label="Erbjudanden">${ik('mdi:tag-heart-outline', 18)}</button>` : ''}<button class="hl-k" data-a="butik" aria-label="Butiksläge">${ik('mdi:storefront-outline', 18)}</button><button class="hl-k" data-a="hlstor" aria-label="${A.hlStor ? 'Förminska' : 'Förstora'}">${ik(A.hlStor ? 'mdi:fullscreen-exit' : 'mdi:fullscreen', 19)}</button><button class="hl-k acc" data-a="handlany" aria-label="Lägg till">${ik('mdi:plus', 20)}</button></div>`;
+    if (!S(id)) return kh('mdi:cart-outline', 'Att handla') + butikRad + tom('Hittar inte listan – ändra _handla i mitt_hem', 'mdi:cart-off');
+    A.hamtaTodo(id); const p = A.hlPoster(id);
+    if (!p) return kh('mdi:cart-outline', 'Att handla', kn) + butikRad + '<div class="dim">Hämtar …</div>';
+    const akt = p.filter(x => x.status !== 'completed'), klara = p.filter(x => x.status === 'completed'); A.prodAutoKo(akt);
+    let i = 0;
+    const tot = akt.length + klara.length, nE = ed ? akt.filter(x => A.erbjFor(x.summary, ed).length).length : 0;
+    const fr = tot ? `<div class="hl-fram"><div class="hl-fram-b"><i style="width:${Math.round(klara.length / tot * 100)}%"></i></div><span>${klara.length} av ${tot} i korgen${nE ? ` · <em>${ik('mdi:tag', 11)}${nE} på erbjudande</em>` : ''}</span></div>` : '';
+    const sn = A.handlaVanliga(k).slice(0, 10);
+    const snabb = sn.length ? `<div class="hl-snabb"><small>Snabbval</small><div class="hl-chips">${sn.map(n => `<button data-a="hlsnabb" data-v="${esc(n)}">${ik('mdi:plus', 13)}${esc(n)}</button>`).join('')}</div></div>` : '';
+    return kh('mdi:cart-outline', akt.length ? `Att handla · ${akt.length}` : 'Att handla', kn) + butikRad + fr + `<div class="hl-lista">
+      ${A.handlaGrupper(akt).map(g => `<div class="hl-avd"><span class="hl-avd-ik">${ik(g.a[2], 13)}</span><span class="hl-avd-t">${g.a[1]}</span></div>${g.l.map(x => hlRad(x, false, i++)).join('')}`).join('') || tom('Listan är tom', 'mdi:cart-check')}
+      ${klara.length ? `<div class="hl-korg"><span>${ik('mdi:basket-check-outline', 14)}I korgen · ${klara.length}</span><button data-a="handlarensa">Rensa</button></div>${klara.slice(0, 4).map(x => hlRad(x, true)).join('')}` : ''}</div>${snabb}`;
+  };
+  // ═════════════ ICA-erbjudanden (integrationen ica_erbjudanden): butikens veckoerbjudanden, matchade mot handlingslistan ═════════════
+  A.erbj = { t: 0, d: null, laddar: false };
+  A.harErbj = () => !!(A.hass.services && A.hass.services.ica_erbjudanden && A.hass.services.ica_erbjudanden.lista);
+  A.hamtaErbj = async (tvinga) => {
+    if (!A.harErbj() || A.erbj.laddar || (!tvinga && A.erbj.d && Date.now() - A.erbj.t < 30 * 6e4)) return;
+    A.erbj.laddar = true;
+    try { const r = await A.hass.callService('ica_erbjudanden', 'lista', {}, undefined, false, true); A.erbj.d = (r && r.response) || null; A.erbj.t = Date.now(); A._erbjIndex = null; }
+    catch (e) { A.erbj.t = Date.now() - 25 * 6e4; }
+    A.erbj.laddar = false; A.patchaSnart();
+  };
+  // ICA:s kategorier → Auras avdelningar
+  const ICAKAT = { 'Frukt & Grönt': 'frukt', 'Kött, Chark & Fågel': 'kott', 'Fisk & Skaldjur': 'kott', 'Mejeri & Ost': 'mejeri', 'Bröd & Kakor': 'brod', 'Glass, Godis & Snacks': 'snacks',
+    'Dryck': 'dryck', 'Skafferi': 'skafferi', 'Fryst': 'frys', 'Städ, Tvätt & Papper': 'hushall', 'Djur': 'djur', 'Apotek': 'hygien', 'Skönhet': 'hygien' };
+  // Matchning: varans ord mot första ordet i ICA:s namn ("Mellanmjölk 1,5% …"). Svenska sammansättningar slutar på huvudordet,
+  // så "kaffe" träffar "Bryggkaffe" men "mjölk" inte "Mjölkchoklad".
+  const ERBJ_IX = new WeakMap();
+  const talAv = (t) => { const m = String(t == null ? '' : t).replace(',', '.').match(/\d+(\.\d+)?/); return m ? +m[0] : null; };
+  A.sensorErbj = (id) => { const st = S(id); if (!st) return null; const pre = S(id + '_preview'), nyckel = st.last_updated + (pre ? pre.last_updated : '');
+    A._sensErbj = A._sensErbj || {}; const c = A._sensErbj[id]; if (c && c.n === nyckel) return c.d;
+    const om = (x, kommande) => { const pris = talAv(x.price), rab = x.discount && !/se priset/i.test(x.discount) ? String(x.discount).replace('-', '−') : '';
+      return { id: 's' + (x.id || x.title), namn: String(x.title || x.name || '').trim(), marke: x.brand || '', text: rab, pris, ord: talAv(x.old_price), prisText: pris == null ? (x.price || '') : '',
+        jmf: x.price_per_unit || '', bild: x.image_url || x.image || '', kat: kommande ? 'Nästa vecka' : A.avdelning(x.title || '')[1], ursprung: [x.brand, x.packaging].filter(Boolean).join(' · '),
+        fran: x.start_date, till: x.end_date, kommande }; };
+    const a = st.attributes, l = (a.discounts || a.offers || []).map(x => om(x, false)), lp = pre ? (pre.attributes.discounts || pre.attributes.offers || []).map(x => om(x, true)) : [];
+    const kedja = kedjaAv(id) || kedjaAv(a.friendly_name) || 'lidl', kn = (KEDJOR[kedja] || [''])[0];
+    const d = { id, kedja, butik: a.store_name ? (String(a.store_name).toLowerCase().includes(kn.toLowerCase()) ? a.store_name : `${kn} ${a.store_name}`) : kn, uppdaterad: st.last_updated, erbjudanden: [...l, ...lp].filter(x => x.namn) };
+    A._sensErbj[id] = { n: nyckel, d }; return d; };
+  // Alla erbjudandekällor: ICA via ica_erbjudanden, och sensorer (listans "erbjudanden:" eller Lidl Weekly Offers som hittas automatiskt)
+  A.erbjKallor = (k) => { const ut = [];
+    if (A.erbj.d && A.harErbj()) ut.push({ id: 'ica', kedja: 'ica', ...A.erbj.d });
+    const ids = new Set(((k && k.handlaListor) || []).map(x => x.erbj).filter(Boolean));
+    Object.keys(A.hass.states).forEach(id => { if (/^sensor\.lidl_.+_offers$/.test(id)) ids.add(id); });
+    ids.forEach(id => { const d = A.sensorErbj(id); if (d) ut.push(d); });
+    return ut; };
+  // Källan för den valda listan (samma kedja), annars ingen
+  A.erbjData = (k) => { const hx = A.hlAkt(k), q = A.erbjKallor(k); return (hx.erbj && q.find(x => x.id === hx.erbj)) || q.find(x => x.kedja === hx.kedja) || null; };
+  A.erbjFor = (text, d) => {
+    d = d || (A.erbj.d ? { erbjudanden: A.erbj.d.erbjudanden } : null);
+    const l = (d && d.erbjudanden) || []; if (!l.length) return [];
+    if (!ERBJ_IX.has(l)) ERBJ_IX.set(l, l.filter(x => !x.kommande).map(x => ({ x, f: nrm(x.namn).split(/[\s,]+/)[0] })));
+    A._erbjIndex = ERBJ_IX.get(l);
+    const ord = nrm(text).replace(/\d+[\s-]*(st|kg|g|l|dl|cl|pack|p)\b/g, '').split(/[\s,]+/).filter(w => w.length >= 3);
+    if (!ord.length) return [];
+    const w = ord[0];
+    return A._erbjIndex.filter(({ f }) => f === w || f.startsWith(w) || (w.length >= 4 && f.endsWith(w))).map(o => o.x);
+  };
+  const krP = (v) => v == null ? '' : `${Number(v).toLocaleString('sv-SE', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })} kr`;
+  A.erbjPop = (k, start) => {
+    A.hamtaErbj();
+    document.getElementById('aura-erbj')?.remove();
+    const T = A.popT(k), m = document.createElement('div'); m.id = 'aura-erbj';
+    let filter = start || 'lista', sok = '', tt = 0, senast = '', kallaId = (A.erbjData(k) || A.erbjKallor(k)[0] || {}).id;
+    const css = `<style>
+      #aura-erbj *, #aura-erbj { box-sizing:border-box; } #aura-erbj button { font:inherit; color:inherit; border:0; cursor:pointer; background:none; -webkit-appearance:none; appearance:none; -webkit-tap-highlight-color:transparent; }
+      #aura-erbj { position:fixed; inset:0; z-index:10003; display:grid; place-items:center; background:rgba(10,8,5,.5); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); font-family:Manrope,system-ui,sans-serif; color:${T.tx}; }
+      .ep { box-sizing:border-box; position:relative; width:min(980px, 96vw); height:min(820px, 92vh); height:min(820px, 92dvh); display:flex; flex-direction:column; padding:20px; border-radius:30px; background:${T.bg}; box-shadow:0 40px 100px rgba(0,0,0,.45); animation:hpUpp .45s cubic-bezier(.22,1,.36,1) both; }
+      @keyframes hpUpp { from { transform:translateY(40px) scale(.97); opacity:0; } }
+      @media (max-width:600px) { #aura-erbj { place-items:end center; } .ep { width:100vw; height:94vh; height:94dvh; border-radius:28px 28px 0 0; padding-bottom:calc(20px + env(safe-area-inset-bottom, 0px)); } }
+      .ep-topp { display:flex; align-items:center; gap:12px; margin-bottom:12px; } .ep-topp > div { flex:1; min-width:0; } .ep-topp h2 { margin:0; font-size:22px; font-weight:800; letter-spacing:-.03em; }
+      .ep-topp p { margin:2px 0 0; font-size:12.5px; font-weight:700; color:${T.dim}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .ep-filt { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; margin:10px -20px 0; padding:0 20px 2px; } .ep-filt::-webkit-scrollbar { display:none; }
+      .ep-filt button { flex:none; padding:8px 13px; border-radius:999px; background:${T.y2} !important; font-size:13px !important; font-weight:800 !important; white-space:nowrap; }
+      .ep-filt button.pa { background:${T.tx} !important; color:${T.bg} !important; } .ep-filt button i { font-style:normal; opacity:.55; margin-left:5px; }
+      .ep-in { flex:1; min-height:0; overflow-y:auto; scrollbar-width:none; margin:12px -4px 0; padding:0 4px 70px; }
+      .ep-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; }
+      .ep-k { position:relative; display:flex; flex-direction:column; text-align:left; padding:8px !important; border-radius:20px; background:${T.y2} !important; animation:hpIn .45s cubic-bezier(.22,1,.36,1) both; animation-delay:calc(min(var(--i), 16) * 25ms); transition:transform .3s; }
+      .ep-k:active { transform:scale(.96); }
+      .ep-k > i { display:block; aspect-ratio:1; border-radius:14px; background:#fff center/contain no-repeat; box-shadow:inset 0 0 0 1px rgba(0,0,0,.05); }
+      .ep-tag { position:absolute; left:14px; top:14px; max-width:calc(100% - 64px); padding:4px 9px; border-radius:999px; background:#E3000B; color:#fff; font-size:11.5px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-shadow:0 6px 14px -6px rgba(227,0,11,.7); }
+      .ep-pris { display:flex; align-items:baseline; gap:6px; margin:9px 2px 0; } .ep-pris b { font-size:18px; font-weight:800; letter-spacing:-.02em; } .ep-pris s { font-size:12px; font-weight:700; color:${T.dim}; }
+      .ep-k strong { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin:3px 2px 0; font-size:12.5px; font-weight:800; line-height:1.3; }
+      .ep-k small { display:block; margin:3px 2px 0; font-size:11px; font-weight:700; color:${T.dim}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .ep-k.pa { box-shadow:inset 0 0 0 2px ${T.acc}; } .ep-k .ep-plus { position:absolute; right:14px; top:calc(min(100%, 0px) + 14px); width:30px; height:30px; border-radius:50%; display:grid; place-items:center; background:${T.acc}; color:${T.ink}; box-shadow:0 6px 14px -6px ${T.acc}; }
+      .ep-k.pa .ep-plus { background:${T.tx}; color:${T.bg}; }
+      .ep-kallor { display:flex; gap:6px; margin:0 0 10px; overflow-x:auto; scrollbar-width:none; } .ep-kallor::-webkit-scrollbar { display:none; }
+      .ep-kallor button { flex:none; display:flex; align-items:center; gap:8px; padding:6px 12px 6px 6px; border-radius:999px; background:${T.y2} !important; font-size:13px; font-weight:800; }
+      #aura-erbj .ep-kallor button.pa { background:${T.tx} !important; color:${T.bg}; }
+      .ep-kedja { display:inline-flex; align-items:center; height:20px; padding:0 7px; border-radius:6px; background:var(--kb); color:var(--kt); font-weight:900; font-style:italic; font-size:11.5px; letter-spacing:-.03em; }
+      .ep-rub { margin:16px 2px 8px; font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:${T.dim}; } .ep-rub:first-child { margin-top:2px; }
+      ${popCss(T)}
+    </style>`;
+    const rita = (tvinga) => {
+      const Q = A.erbjKallor(k), d = Q.find(x => x.id === kallaId) || Q[0] || null, l = (d && d.erbjudanden) || [], lista = (A.todo[A.hlId(k)] || []).filter(x => x.status !== 'completed');
+      const sig = [filter, sok, kallaId, Q.map(x => x.id + x.uppdaterad).join(), A.erbj.t, lista.map(x => x.summary).join('|')].join('#'); if (!tvinga && sig === senast) return; senast = sig;
+      const paLista = new Set(lista.map(x => nrm(x.summary)));
+      const kort = (x, i) => { const pa = paLista.has(nrm(x.namn));
+        return `<button class="ep-k ${pa ? 'pa' : ''}" style="--i:${i}" data-e="lagg" data-id="${esc(x.id)}"><i style="background-image:url('${esc(x.bild)}')"></i>${x.text ? `<span class="ep-tag">${esc(x.text)}</span>` : ''}
+          <span class="ep-plus">${ik(pa ? 'mdi:check' : 'mdi:plus', 18)}</span><span class="ep-pris"><b>${x.pris != null ? krP(x.pris) : esc(x.prisText || '')}</b>${x.ord ? `<s>${krP(x.ord)}</s>` : ''}</span><strong>${esc(x.namn)}</strong><small>${esc([x.jmf ? 'Jfr ' + x.jmf : '', x.ursprung].filter(Boolean).join(' · '))}</small></button>`; };
+      const kats = [...new Set(l.map(x => x.kat))].filter(Boolean);
+      const traffar = lista.map(x => [x, A.erbjFor(x.summary, d)]).filter(([, e]) => e.length);
+      let inne = '';
+      if (!d) inne = A.harErbj() ? '<div class="hp-tom">Hämtar erbjudanden …</div>' : '<div class="hp-tom">Inga erbjudanden hittades – installera ica_erbjudanden eller Lidl Weekly Offers.</div>';
+      else if (sok) { const f = l.filter(x => nrm(x.namn + ' ' + x.marke).includes(sok)); inne = f.length ? `<div class="ep-grid">${f.slice(0, 120).map(kort).join('')}</div>` : '<div class="hp-tom">Inga erbjudanden matchar.</div>'; }
+      else if (filter === 'lista') inne = traffar.length ? traffar.map(([x, e]) => `<div class="ep-rub">${esc(x.summary)} · ${e.length} ${e.length === 1 ? 'erbjudande' : 'erbjudanden'}</div><div class="ep-grid">${e.slice(0, 8).map(kort).join('')}</div>`).join('')
+        : `<div class="hp-tom">${lista.length ? 'Inget på din lista är på erbjudande just nu.' : 'Listan är tom.'} Bläddra bland kategorierna ovan.</div>`;
+      else { const f = filter === 'alla' ? l : l.filter(x => x.kat === filter); inne = `<div class="ep-grid">${f.slice(0, 200).map(kort).join('')}</div>`; }
+      const upp = d && d.uppdaterad ? new Date(d.uppdaterad) : null;
+      const sc = m.querySelector('.ep-in') ? m.querySelector('.ep-in').scrollTop : 0, harFokus = document.activeElement && document.activeElement.closest && document.activeElement.closest('#aura-erbj');
+      m.innerHTML = css + `<div class="ep"><div class="ep-topp"><div><h2>Erbjudanden</h2><p>${d ? `${esc(d.butik || 'ICA')} · ${l.filter(x => !x.kommande).length} erbjudanden${upp ? ` · uppdaterat ${upp.toLocaleDateString('sv-SE', { weekday: 'short' })} ${hm(upp)}` : ''}` : 'ICA'}</p></div><button class="hp-k" data-e="stang" aria-label="Stäng">${ik('mdi:close', 20)}</button></div>
+        ${Q.length > 1 ? `<div class="ep-kallor">${Q.map(q => { const kc = A.KEDJOR[q.kedja] || ['?', '#666', '#fff']; return `<button class="${d && q.id === d.id ? 'pa' : ''}" data-e="kalla" data-v="${esc(q.id)}"><span class="ep-kedja" style="--kb:${kc[1]};--kt:${kc[2]}">${kc[0]}</span>${esc(q.butik || kc[0])}</button>`; }).join('')}</div>` : ''}
+        <label class="hp-sok">${ik('mdi:magnify', 20)}<input type="search" placeholder="Sök bland erbjudandena" value="${esc(m._sokText || '')}" autocomplete="off"></label>
+        <div class="ep-filt"><button class="${filter === 'lista' && !sok ? 'pa' : ''}" data-e="f" data-v="lista">${ik('mdi:cart-outline', 14)} På din lista<i>${traffar.length}</i></button><button class="${filter === 'alla' && !sok ? 'pa' : ''}" data-e="f" data-v="alla">Alla<i>${l.length}</i></button>
+          ${kats.map(c => `<button class="${filter === c && !sok ? 'pa' : ''}" data-e="f" data-v="${esc(c)}">${esc(c)}<i>${l.filter(x => x.kat === c).length}</i></button>`).join('')}</div>
+        <div class="ep-in">${inne}</div><div class="hp-toast"></div></div>`;
+      const ny = m.querySelector('.ep-in'); if (ny && tvinga !== 'topp') ny.scrollTop = sc;
+      const in_ = m.querySelector('input'); ['keydown', 'keyup', 'keypress'].forEach(t => in_.addEventListener(t, (e) => e.stopPropagation()));
+      in_.addEventListener('input', () => { m._sokText = in_.value; clearTimeout(m._st); m._st = setTimeout(() => { sok = nrm(in_.value); rita('topp'); const f = m.querySelector('input'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }, 250); });
+      if (harFokus && m._sokText) { in_.focus(); in_.setSelectionRange(in_.value.length, in_.value.length); }
+    };
+    const visa = (t) => { const x = m.querySelector('.hp-toast'); if (!x) return; x.textContent = t; x.classList.add('syns'); clearTimeout(m._tt); m._tt = setTimeout(() => x.classList.remove('syns'), 1800); };
+    const stang = () => { clearInterval(tt); m.style.transition = 'opacity .2s'; m.style.opacity = '0'; setTimeout(() => m.remove(), 200); };
+    m.addEventListener('click', (e) => { if (e.target === m) return stang(); const b = e.target.closest('[data-e]'); if (!b) return; const h = b.dataset.e; A.vibb(6);
+      if (h === 'stang') return stang();
+      if (h === 'f') { filter = b.dataset.v; sok = ''; m._sokText = ''; return rita('topp'); }
+      if (h === 'kalla') { kallaId = b.dataset.v; filter = 'lista'; sok = ''; m._sokText = ''; return rita('topp'); }
+      if (h === 'lagg') { const Q = A.erbjKallor(k), d = Q.find(q => q.id === kallaId) || Q[0], x = ((d && d.erbjudanden) || []).find(y => y.id === b.dataset.id); if (!x) return;
+        if (b.classList.contains('pa')) return visa('Finns redan på listan');
+        A.prod[nrm(x.namn)] = { img: x.bild, kat: ICAKAT[x.kat] || (d.kedja !== 'ica' ? A.avdelning(x.namn)[0] : '') }; sparJ('aura.prod', A.prod);
+        const mal = ((k.handlaListor || []).find(q => q.kedja === d.kedja) || {}).e;
+        A.handlaLagg(k, x.namn, null, mal); b.classList.add('pa'); visa(`✓ ${x.namn}${mal && mal !== A.hlId(k) ? ' (' + (A.KEDJOR[d.kedja] || [''])[0] + '-listan)' : ''}`); } });
+    rita(true); document.body.appendChild(m);
+    tt = setInterval(() => { if (!m.isConnected) return clearInterval(tt); rita(); }, 700);
+  };
+  // Färger för fönstren som läggs ovanpå (samma som God natt)
+  A.popT = (k) => { const mork = !A.arLjus(k.tema), noir = /noir|glas|aurora/.test(k.tema);
+    return noir ? { bg: '#141210', y2: '#1E1B17', y3: '#2A2620', tx: '#F5EFE6', dim: 'rgba(245,239,230,.6)', acc: '#D9B477', ink: '#1D150A' } : mork ? { bg: '#111427', y2: '#1A1E36', y3: '#252A48', tx: '#EEF0FF', dim: 'rgba(238,240,255,.6)', acc: '#8C83FF', ink: '#fff' }
+      : { bg: '#FBF9F5', y2: '#F2EDE5', y3: '#E7E0D5', tx: '#1E1A15', dim: 'rgba(30,26,21,.58)', acc: '#B07D3A', ink: '#fff' }; };
+  const popCss = (T) => `
+      .hp * { box-sizing:border-box; } .hp button { font:inherit; color:inherit; border:0; cursor:pointer; background:none; -webkit-tap-highlight-color:transparent; }
+      .hp-k { width:40px; height:40px; flex:none; border-radius:50%; display:grid; place-items:center; background:${T.y2} !important; }
+      .hp-sok { display:flex; align-items:center; gap:10px; height:50px; padding:0 8px 0 16px; border-radius:16px; background:${T.y2}; } .hp-sok input { flex:1; min-width:0; border:0; outline:none; background:none; color:${T.tx}; font:700 16px Manrope,system-ui,sans-serif; }
+      .hp-skanna { height:38px; padding:0 12px; border-radius:12px; display:flex; align-items:center; gap:6px; font-size:13px !important; font-weight:800 !important; background:${T.acc} !important; color:${T.ink} !important; }
+      .hp-h3 { margin:16px 2px 8px; font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:${T.dim}; }
+      .hp-chips { display:flex; flex-wrap:wrap; gap:6px; } .hp-chips button { padding:8px 13px; border-radius:999px; background:${T.y2} !important; font-size:13.5px !important; font-weight:700 !important; box-shadow:inset 0 0 0 1px color-mix(in srgb, ${T.tx} 8%, transparent); transition:transform .3s; }
+      .hp-chips button:active { transform:scale(.94); } .hp-chips button.lagd { background:color-mix(in srgb, ${T.acc} 22%, ${T.y2}) !important; color:${T.acc}; }
+      .hp-fri { width:100%; margin-top:10px; padding:12px 14px; border-radius:14px; text-align:left; background:color-mix(in srgb, ${T.acc} 16%, ${T.y2}) !important; font-weight:800 !important; display:flex; align-items:center; gap:8px; }
+      .hp-res { display:grid; grid-template-columns:repeat(auto-fill, minmax(124px, 1fr)); gap:10px; }
+      .hp-p { text-align:left; padding:8px !important; border-radius:18px; background:${T.y2} !important; animation:hpIn .45s cubic-bezier(.22,1,.36,1) both; animation-delay:calc(var(--i) * 40ms); transition:transform .3s; }
+      .hp-p:active { transform:scale(.95); } .hp-p i { display:block; aspect-ratio:1; border-radius:12px; background:#fff center/contain no-repeat; margin-bottom:8px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.06); }
+      .hp-p b { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:12.5px; line-height:1.3; } .hp-p small { display:block; margin-top:3px; font-size:11px; color:${T.dim}; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .hp-p.lagd { box-shadow:inset 0 0 0 2px ${T.acc}; }
+      .hp-skel { aspect-ratio:.78; border-radius:18px; background:linear-gradient(100deg, ${T.y2} 40%, ${T.y3} 50%, ${T.y2} 60%) 0 0 / 300% 100%; animation:hpSkel 1.2s linear infinite; }
+      .hp-tom { padding:14px 4px; font-size:13px; font-weight:600; color:${T.dim}; }
+      .hp-toast { position:absolute; left:50%; bottom:22px; transform:translate(-50%, 20px); opacity:0; padding:10px 16px; border-radius:18px; background:${T.tx}; color:${T.bg}; font-size:13.5px; font-weight:800; line-height:1.35; text-align:center; width:max-content; max-width:88%; box-sizing:border-box; transition:all .35s cubic-bezier(.22,1,.36,1); pointer-events:none; }
+      .hp-toast.syns { opacity:1; transform:translate(-50%, 0); }
+      .hp-kam { position:relative; margin-top:12px; border-radius:20px; overflow:hidden; background:#000; aspect-ratio:4 / 3; } .hp-kam video { width:100%; height:100%; object-fit:cover; display:block; }
+      .hp-kam i { position:absolute; left:12%; right:12%; top:38%; bottom:38%; border-radius:14px; box-shadow:0 0 0 999px rgba(0,0,0,.35), inset 0 0 0 2px ${T.acc}; }
+      .hp-kam i::after { content:''; position:absolute; left:6%; right:6%; top:50%; height:2px; background:${T.acc}; box-shadow:0 0 12px ${T.acc}; animation:hpLaser 1.6s ease-in-out infinite alternate; }
+      .hp-kam p { position:absolute; left:0; right:0; bottom:10px; margin:0; text-align:center; color:#fff; font-size:13px; font-weight:700; text-shadow:0 1px 6px rgba(0,0,0,.8); }
+      @keyframes hpIn { from { opacity:0; transform:translateY(10px) scale(.97); } } @keyframes hpSkel { to { background-position:-100% 0; } } @keyframes hpLaser { from { transform:translateY(-18px); } to { transform:translateY(18px); } }
+      @media (prefers-reduced-motion: reduce) { .hp * { animation:none !important; } }`;
+  // Streckkod: telefonens egen läsare om den finns (Chrome på Android), annars ett bibliotek (t.ex. iPhone)
+  A.streckLasare = async () => { const F = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
+    if ('BarcodeDetector' in window) { try { const f = await window.BarcodeDetector.getSupportedFormats(); if (f.includes('ean_13')) return new window.BarcodeDetector({ formats: F }); } catch (e) {} }
+    const m = await import('https://cdn.jsdelivr.net/npm/barcode-detector@3.1.0/ponyfill/+esm'); return new m.BarcodeDetector({ formats: F }); };
+  // Fönstret för att lägga till: sök med förpackningsbilder, vanliga varor och skanning
+  A.handlaPop = (k) => {
+    document.getElementById('aura-handla')?.remove();
+    const T = A.popT(k), m = document.createElement('div'); m.id = 'aura-handla';
+    m.innerHTML = `<style>
+      #aura-handla { position:fixed; inset:0; z-index:10003; display:grid; place-items:center; background:rgba(10,8,5,.5); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); font-family:Manrope,system-ui,sans-serif; color:${T.tx}; }
+      .hp { box-sizing:border-box; position:relative; width:min(640px, 96vw); height:min(760px, 92vh); height:min(760px, 92dvh); display:flex; flex-direction:column; padding:20px; border-radius:30px; background:${T.bg}; box-shadow:0 40px 100px rgba(0,0,0,.45); animation:hpUpp .45s cubic-bezier(.22,1,.36,1) both; }
+      @keyframes hpUpp { from { transform:translateY(40px) scale(.97); opacity:0; } }
+      @media (max-width:600px) { #aura-handla { place-items:end center; } .hp { width:100vw; height:94vh; height:94dvh; border-radius:28px 28px 0 0; padding-bottom:calc(20px + env(safe-area-inset-bottom, 0px)); } }
+      .hp-topp { display:flex; align-items:center; gap:12px; margin-bottom:14px; } .hp-topp h2 { flex:1; margin:0; font-size:22px; font-weight:800; letter-spacing:-.03em; }
+      .hp-in { flex:1; min-height:0; overflow-y:auto; scrollbar-width:none; margin:0 -4px; padding:0 4px 70px; } ${popCss(T)}
+    </style><div class="hp"><div class="hp-topp"><h2>Lägg till</h2><button class="hp-k" data-h="stang" aria-label="Stäng">${ik('mdi:close', 20)}</button></div>
+      <label class="hp-sok">${ik('mdi:magnify', 20)}<input type="search" enterkeyhint="done" placeholder="Sök vara, t.ex. mellanmjölk" autocomplete="off"><button class="hp-skanna" data-h="skanna">${ik('mdi:barcode-scan', 18)}Skanna</button></label>
+      <div class="hp-in"></div><div class="hp-toast"></div></div>`;
+    const inn = m.querySelector('.hp-in'), falt = m.querySelector('input'), toast = m.querySelector('.hp-toast'), cache = {};
+    // Låt inte Home Assistant eller kort runt omkring fånga tangenterna (t.ex. mellanslag)
+    ['keydown', 'keyup', 'keypress'].forEach(t => m.addEventListener(t, (e) => e.stopPropagation()));
+    let ro = null, q = '', fel = '', laddar = false, ström = null, lasare = null, tt = 0, sokT = 0;
+    const visa = (t, ms = 2200) => { toast.textContent = t; toast.classList.add('syns'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('syns'), ms); };
+    const rita = () => {
+      const kam = ström ? `<div class="hp-kam"><video playsinline muted autoplay></video><i></i><p>Rikta kameran mot streckkoden</p></div>` : '';
+      const res = q.length >= 3 ? (laddar ? Array.from({ length: 6 }, () => '<div class="hp-skel"></div>').join('') : fel ? `<div class="hp-tom">${fel}</div>`
+        : (cache[q] || []).length ? cache[q].map((x, i) => `<button class="hp-p" style="--i:${i}" data-h="prod" data-i="${i}"><i style="background-image:url('${esc(x.image_front_small_url)}')"></i><b>${esc(x.product_name_sv || x.product_name)}</b><small>${esc([String(x.brands || '').split(',')[0], x.quantity].filter(Boolean).join(' · '))}</small></button>`).join('')
+        : '<div class="hp-tom">Inga förpackningar hittades – lägg till som text ovan.</div>') : '';
+      inn.innerHTML = kam + (q ? `<button class="hp-fri" data-h="fri">${ik('mdi:plus', 18)}Lägg till ”${esc(falt.value.trim())}”</button>` : '')
+        + (q.length >= 3 ? `<div class="hp-h3">Förpackningar</div><div class="hp-res">${res}</div>` : '')
+        + `<div class="hp-h3">${Object.keys(A.handlaHist).length ? 'Brukar köpa' : 'Vanliga varor'}</div><div class="hp-chips">${A.handlaVanliga(k).map(x => `<button data-h="chip" data-v="${esc(x)}">${esc(x)}</button>`).join('') || '<div class="hp-tom">Allt du brukar köpa står redan på listan.</div>'}</div>`;
+      if (ström) { const v = inn.querySelector('video'); v.srcObject = ström; v.play().catch(() => {}); }
+    };
+    const sok = async (s) => { if (cache[s]) { laddar = false; return rita(); } laddar = true; fel = ''; rita();
+      try { cache[s] = await A.offSok(s); } catch (e) { await new Promise(r => setTimeout(r, 2500)); try { cache[s] = await A.offSok(s); } catch (e2) { fel = 'Kunde inte söka just nu – prova igen om en stund.'; } }
+      if (q === s) { laddar = false; rita(); } };
+    falt.addEventListener('input', () => { q = nrm(falt.value); clearTimeout(sokT); fel = ''; if (q.length >= 3) { laddar = !cache[q]; sokT = setTimeout(() => sok(q), 650); } rita(); });
+    falt.addEventListener('keydown', (e) => { if (e.key === 'Enter' && falt.value.trim()) { lär(falt.value); A.handlaLagg(k, falt.value); visa(`✓ ${falt.value.trim()}`); falt.value = ''; q = ''; rita(); } });
+    const stoppaKam = () => { if (ström) ström.getTracks().forEach(t => t.stop()); ström = null; clearInterval(ro); };
+    let lärKod = null;
+    const lär = (namn_) => { if (!lärKod || !namn_) return; A.kodNamn[lärKod] = String(namn_).trim(); sparJ('aura.koder', A.kodNamn); lärKod = null; };
+    const hittad = async (kod) => { A.vibb(30);
+      if (A.kodNamn[kod]) { const nm = A.kodNamn[kod]; await A.handlaLagg(k, nm); visa(`✓ ${nm}`); return rita(); }
+      visa('Slår upp ' + kod + ' …');
+      let p = null, natFel = false;
+      try { p = await A.offKod(kod); } catch (e) { try { await new Promise(r => setTimeout(r, 1500)); p = await A.offKod(kod); } catch (e2) { natFel = true; } }
+      if (p && (p.product_name_sv || p.product_name)) { const nm = A.offNamn(p); A.kodNamn[kod] = nm; sparJ('aura.koder', A.kodNamn); await A.handlaLagg(k, nm, p); visa(`✓ ${nm}`); return rita(); }
+      // Okänd vara: skriv namnet en gång, sedan känner Aura igen streckkoden
+      lärKod = kod; rita(); falt.focus();
+      visa(natFel ? `Kunde inte nå Open Food Facts just nu (kod ${kod}) – skriv namnet` : `Kod ${kod} är okänd – skriv namnet, så minns Aura den till nästa gång`, 6000); };
+    // Bilden → streckkod: flera försök (hela bilden i två storlekar, mitten förstorad, och vriden ett kvarts varv)
+    const öppnaBild = async (fil) => { try { return await createImageBitmap(fil); } catch (e) {
+      return await new Promise((ok, fel) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => fel(new Error('bilden gick inte att öppna')); im.src = URL.createObjectURL(fil); }); } };
+    const avkoda = async (bild) => { const W = bild.width || bild.naturalWidth, H = bild.height || bild.naturalHeight;
+      for (const [f, max, vrid] of [[1, 1600, 0], [.55, 1400, 0], [1, 900, 0], [1, 1400, 1], [.55, 1400, 1]]) {
+        const cw = W * f, ch = H * f, sx = (W - cw) / 2, sy = (H - ch) / 2, sk = Math.min(1, max / Math.max(cw, ch)), w = Math.round(cw * sk), h = Math.round(ch * sk);
+        const c = document.createElement('canvas'), g = c.getContext('2d');
+        if (vrid) { c.width = h; c.height = w; g.translate(h / 2, w / 2); g.rotate(Math.PI / 2); g.drawImage(bild, sx, sy, cw, ch, -w / 2, -h / 2, w, h); }
+        else { c.width = w; c.height = h; g.drawImage(bild, sx, sy, cw, ch, 0, 0, w, h); }
+        const r = await lasare.detect(c), kod = r && r.find(x => /^\d{8,14}$/.test(x.rawValue || ''));
+        if (kod) return kod.rawValue;
+      }
+      return ''; };
+    const laddaLasare = async () => { if (lasare) return true;
+      try { lasare = await A.streckLasare(); return true; } catch (e) { visa('Kunde inte ladda streckkodsläsaren – kräver internet (' + ((e && e.message) || 'okänt fel') + ')', 7000); return false; } };
+    // Utan https får webbläsaren inte filma – då tar vi ett foto med telefonens kamera och läser streckkoden ur bilden
+    const fotoSkanna = () => {
+      const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.setAttribute('capture', 'environment'); f.style.display = 'none';
+      f.addEventListener('change', async () => { const fil = f.files && f.files[0]; f.remove(); if (!fil) return; visa('Läser streckkoden …', 20000);
+        if (!await laddaLasare()) return;
+        let bild; try { bild = await öppnaBild(fil); } catch (e) { return visa('Bilden gick inte att öppna – prova igen', 5000); }
+        let kod = ''; try { kod = await avkoda(bild); } catch (e) { return visa('Streckkodsläsaren fick fel: ' + ((e && e.message) || 'okänt'), 7000); } finally { if (bild.close) bild.close(); }
+        if (kod) await hittad(kod); else visa('Hittade ingen streckkod i bilden – fota närmare så att streckkoden fyller bredden, rakt framifrån och utan blänk', 7000); });
+      laddaLasare(); document.body.appendChild(f); f.click(); };
+    const skanna = async () => {
+      if (ström) { stoppaKam(); return rita(); }
+      if (A._kamFel || !window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return fotoSkanna();
+      if (!await laddaLasare()) return;
+      try { ström = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false }); }
+      catch (e) { stoppaKam(); if (e && e.name === 'NotAllowedError') return visa('Kameran fick inte användas'); A._kamFel = true; return visa('Kameran startade inte – tryck igen för att fota streckkoden'); }
+      rita(); let upptagen = false;
+      ro = setInterval(async () => { const v = inn.querySelector('video'); if (!v || upptagen || v.readyState < 2) return; upptagen = true;
+        try { const r = await lasare.detect(v), x = r && r.find(y => /^\d{8,14}$/.test(y.rawValue || '')), kod = x && x.rawValue;
+          if (kod) { stoppaKam(); await hittad(kod); } } catch (e) {}
+        upptagen = false; }, 300); };
+    const stang = () => { stoppaKam(); m.style.transition = 'opacity .2s'; m.style.opacity = '0'; setTimeout(() => m.remove(), 200); };
+    m.addEventListener('click', (e) => { if (e.target === m) return stang(); const b = e.target.closest('[data-h]'); if (!b) return; const h = b.dataset.h; A.vibb(6);
+      if (h === 'stang') return stang();
+      if (h === 'skanna') return skanna();
+      if (h === 'fri') { const t = falt.value.trim(); if (t) { lär(t); A.handlaLagg(k, t); visa(`✓ ${t}`); falt.value = ''; q = ''; rita(); } return; }
+      if (h === 'chip') { A.handlaLagg(k, b.dataset.v); b.classList.add('lagd'); visa(`✓ ${b.dataset.v}`); return setTimeout(rita, 900); }
+      if (h === 'prod') { const x = (cache[q] || [])[+b.dataset.i]; if (!x) return; const nm = A.offNamn(x); lär(nm); A.handlaLagg(k, nm, x); b.classList.add('lagd'); visa(`✓ ${nm}`); } });
+    rita(); document.body.appendChild(m); if (window.matchMedia && matchMedia('(min-width:700px)').matches) setTimeout(() => falt.focus(), 300);
+  };
+  // Butiksläge: helskärm för mobilen i butiken – stora rader i butiksordning, skärmen hålls tänd
+  A.butikslage = (k) => {
+    document.getElementById('aura-butik')?.remove();
+    const T = A.popT(k), m = document.createElement('div'), id = A.hlId(k), hlx = A.hlAkt(k); m.id = 'aura-butik'; let las = null, senast = '', tt = 0;
+    if (A.hass.services && A.hass.services.ica_lists && A.hass.services.ica_lists.sync_now) A.hass.callService('ica_lists', 'sync_now', {}).catch(() => {});
+    try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => las = l).catch(() => {}); } catch (e) {}
+    const css = `<style>
+      #aura-butik *, #aura-butik { box-sizing:border-box; }
+      #aura-butik .hl-kedja { display:inline-flex; align-items:center; height:17px; padding:0 6px; margin-right:2px; border-radius:5px; background:var(--kb); color:var(--kt); font:900 10.5px/1 Manrope, system-ui, sans-serif; font-style:italic; vertical-align:1px; }
+      #aura-butik .hl-kedja.tom { display:none; } #aura-butik button { font:inherit; color:inherit; border:0; cursor:pointer; -webkit-appearance:none; appearance:none; -webkit-tap-highlight-color:transparent; }
+      #aura-butik { position:fixed; inset:0; z-index:10003; display:flex; flex-direction:column; background:${T.bg}; color:${T.tx}; font-family:Manrope,system-ui,sans-serif; animation:bkIn .4s cubic-bezier(.22,1,.36,1) both; }
+      @keyframes bkIn { from { opacity:0; transform:translateY(30px); } }
+      .bk-topp { padding:calc(16px + env(safe-area-inset-top, 0px)) 18px 12px; display:flex; align-items:center; gap:12px; }
+      .bk-topp h2 { margin:0; font-size:24px; font-weight:800; letter-spacing:-.03em; } .bk-topp p { margin:2px 0 0; font-size:13px; font-weight:700; color:${T.dim}; } .bk-topp > div { flex:1; min-width:0; }
+      .bk-bar { margin:0 18px 6px; height:6px; border-radius:3px; background:${T.y2}; overflow:hidden; } .bk-bar i { display:block; height:100%; border-radius:3px; background:linear-gradient(90deg, color-mix(in srgb, ${T.acc} 60%, transparent), ${T.acc}); box-shadow:0 0 12px ${T.acc}; transition:width .5s cubic-bezier(.22,1,.36,1); }
+      .bk-lista { flex:1; overflow-y:auto; padding:6px 14px calc(100px + env(safe-area-inset-bottom, 0px)); width:100%; max-width:720px; margin:0 auto; }
+      .bk-avd { display:flex; align-items:center; gap:7px; margin:18px 6px 8px; font-size:11.5px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:${T.dim}; }
+      .bk-rad { width:100%; display:flex; align-items:center; gap:14px; padding:10px 12px; margin-bottom:6px; border-radius:20px; background:${T.y2}; text-align:left; transition:transform .3s, opacity .3s; }
+      .bk-rad:active { transform:scale(.98); } .bk-rad .hl-bild { width:52px; height:52px; border-radius:14px; }
+      .bk-rad b { display:block; font-size:17px; font-weight:800; letter-spacing:-.01em; } .bk-rad small { display:block; margin-top:2px; font-size:13px; font-weight:700; color:${T.dim}; } .bk-rad .hl-n { flex:1; min-width:0; }
+      .bk-rad .hl-box { width:30px; height:30px; border-radius:50%; flex:none; display:grid; place-items:center; color:transparent; box-shadow:inset 0 0 0 2px color-mix(in srgb, ${T.tx} 25%, transparent); transition:all .3s cubic-bezier(.3,1.4,.5,1); }
+      .bk-rad.klar { opacity:.5; } .bk-rad.klar b { text-decoration:line-through; } .bk-rad.klar .hl-box, .bk-rad.bockar .hl-box { background:${T.acc}; color:${T.ink}; box-shadow:none; transform:scale(1.08); }
+      .bk-rad.bockar { animation:bkBock .45s ease forwards; } @keyframes bkBock { to { opacity:.35; transform:translateX(14px); } }
+      .hl-bild { flex:none; display:grid; place-items:center; background:#fff center/contain no-repeat; box-shadow:inset 0 0 0 1px rgba(0,0,0,.06); } .hl-bild.ik { background:color-mix(in srgb, ${T.acc} 14%, ${T.y2}); color:${T.acc}; box-shadow:none; }
+      .bk-fot { position:fixed; left:0; right:0; bottom:0; padding:12px 16px calc(14px + env(safe-area-inset-bottom, 0px)); display:flex; gap:10px; background:linear-gradient(transparent, ${T.bg} 30%); }
+      .bk-fot button { flex:1; height:52px; border-radius:18px; font-weight:800 !important; font-size:15px !important; background:${T.y2} !important; display:flex; align-items:center; justify-content:center; gap:8px; }
+      .bk-fot button.acc { background:${T.acc} !important; color:${T.ink} !important; }
+      .bk-klar { text-align:center; padding:50px 20px; } .bk-klar b { display:block; font-size:22px; font-weight:800; margin-top:10px; } .bk-klar p { margin:6px 0 0; color:${T.dim}; font-weight:600; }
+      ${popCss(T)}
+    </style>`;
+    const rita = () => { const p = A.todo[id] || [], akt = p.filter(x => x.status !== 'completed'), klara = p.filter(x => x.status === 'completed'), tot = p.length;
+      const sig = p.map(x => x.uid + x.status).join() + A.erbj.t; if (sig === senast) return; senast = sig;
+      const rad = (x, klar) => `<button class="bk-rad ${klar ? 'klar' : ''}" data-b="bock" data-u="${esc(x.uid)}" data-k="${klar ? 1 : 0}">${A.handlaBild(x, 22)}<span class="hl-n"><b>${esc(x.summary)}</b>${x.description ? `<small>${esc(x.description)}</small>` : ''}${!klar ? hlErbj(x) : ''}</span><span class="hl-box">${ik('mdi:check', 18)}</span></button>`;
+      const sc = m.querySelector('.bk-lista') ? m.querySelector('.bk-lista').scrollTop : 0;
+      m.innerHTML = css + `<div class="bk-topp"><div><h2>Att handla</h2><p>${A.hlKedja(hlx)} ${esc(A.hlButik(hlx))} · ${tot ? `${klara.length} av ${tot} i korgen` : 'Listan är tom'}</p></div><button class="hp-k" data-b="stang" aria-label="Stäng">${ik('mdi:close', 22)}</button></div>
+        <div class="bk-bar"><i style="width:${tot ? (klara.length / tot * 100).toFixed(0) : 0}%"></i></div>
+        <div class="bk-lista">${akt.length ? A.handlaGrupper(akt).map(g => `<div class="bk-avd">${ik(g.a[2], 14)}${g.a[1]}</div>${g.l.map(x => rad(x, false)).join('')}`).join('')
+          : `<div class="bk-klar">${ik('mdi:cart-check', 54)}<b>${tot ? 'Allt är i korgen!' : 'Inget att handla'}</b><p>${tot ? 'Snyggt jobbat.' : 'Lägg till något nedan.'}</p></div>`}
+          ${klara.length ? `<div class="bk-avd">${ik('mdi:basket-check-outline', 14)}I korgen · ${klara.length}</div>${klara.map(x => rad(x, true)).join('')}` : ''}</div>
+        <div class="bk-fot"><button data-b="ny">${ik('mdi:plus', 20)}Lägg till</button>${A.harErbj() ? `<button data-b="erbj" style="flex:none;width:52px">${ik('mdi:tag-heart-outline', 22)}</button>` : ''}${klara.length ? `<button class="acc" data-b="rensa">${ik('mdi:check-all', 20)}Klar · rensa ${klara.length}</button>` : ''}</div>`;
+      const l = m.querySelector('.bk-lista'); if (l) l.scrollTop = sc; };
+    const stang = () => { clearInterval(tt); try { las && las.release(); } catch (e) {} m.style.transition = 'opacity .2s'; m.style.opacity = '0'; setTimeout(() => m.remove(), 200); };
+    m.addEventListener('click', (e) => { const b = e.target.closest('[data-b]'); if (!b) return; const h = b.dataset.b; A.vibb(8);
+      if (h === 'stang') return stang();
+      if (h === 'ny') return A.handlaPop(k);
+      if (h === 'erbj') return A.erbjPop(k);
+      if (h === 'rensa') { A.hass.callService('todo', 'remove_completed_items', {}, { entity_id: id }).catch(() => Promise.all((A.todo[id] || []).filter(x => x.status === 'completed').map(x => A.hass.callService('todo', 'remove_item', { entity_id: id, item: x.uid }).catch(() => {})))).then(() => A.todoUppd(id)); return; }
+      if (h === 'bock') { const klar = b.dataset.k === '1'; if (!klar) b.classList.add('bockar');
+        setTimeout(() => A.tj('todo', 'update_item', { entity_id: id, item: b.dataset.u, status: klar ? 'needs_action' : 'completed' }).then(() => A.todoUppd(id)), klar ? 0 : 380); } });
+    A.hamtaTodo(id); rita(); document.body.appendChild(m); tt = setInterval(() => { if (!m.isConnected) return clearInterval(tt); rita(); }, 400);
   };
   R.todo = (_, k) => {
     const id = k.attGora;
@@ -3969,8 +5477,8 @@ if (!window.Aura || window.Aura.v !== VER) {
     const l = Object.keys(h).filter(id => id.startsWith('sensor.') && h[id].attributes.device_class === 'battery' && !isNaN(parseFloat(h[id].state)))
       .map(id => ({ id, v: parseFloat(h[id].state), n: namn(id).replace(/\s*(batteri(nivå)?|battery( level)?)$/i, '') })).sort((a, b) => a.v - b.v);
     const f = (v) => v < 20 ? 'var(--fel)' : v < 50 ? 'var(--varn)' : 'var(--ok)';
-    return l.map(b => `<div class="bat" data-a="info" data-e="${b.id}"><span>${esc(b.n)}</span><div class="batt"><i style="width:${klamp(b.v, 0, 100)}%;background:${f(b.v)}"></i></div>
-      <b style="color:${b.v < 20 ? f(b.v) : 'inherit'}">${Math.round(b.v)}%</b></div>`).join('') || tom('Inga batterisensorer', 'mdi:battery-unknown');
+    return l.map(b => `<div class="bat ${b.v < 20 ? 'lag' : ''}" data-a="info" data-e="${b.id}" style="--bc:${f(b.v)};--p:${(klamp(b.v, 0, 100) / 100).toFixed(2)}"><span>${esc(b.n)}</span>
+      <span class="bat-ik"><i></i><b>${Math.round(b.v)}%</b></span></div>`).join('') || tom('Inga batterisensorer', 'mdi:battery-unknown');
   };
 
   // ═════════════ Skalet ═════════════
@@ -3980,12 +5488,12 @@ if (!window.Aura || window.Aura.v !== VER) {
     const sida = (id, inner) => sidor.some(x => x[0] === id) ? `<section class="sida" data-p="${id}">${inner()}</section>` : '';
     const LANKAR = [['Inställningar', 'mdi:cog-outline', '/config/dashboard', 'var(--text)'], ['Integrationer', 'mdi:puzzle-outline', '/config/integrations/dashboard', 'var(--info)'],
       ['Automationer', 'mdi:robot-outline', '/config/automation/dashboard', 'var(--acc)'], ['Loggar', 'mdi:text-box-search-outline', '/config/logs', 'var(--fel)']];
-    const stopp = ['pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup'].map(t => `on${t}="event.stopPropagation()"`).join(' ');
+    const stopp = ['pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'keydown', 'keyup', 'keypress'].map(t => `on${t}="event.stopPropagation()"`).join(' ');
     return `<style>${A.css(k)}</style>${DEFS}
     <div class="aura ${A.temaKlass(k.tema)}" onpointerdown="window.Aura.ned(event, this); event.stopPropagation()" onclick="window.Aura.klick(event, this)" ${stopp}>
-      <div class="bg"></div>
-      <nav class="nav"><span class="nav-logo">${ik('mdi:home-variant', 24)}</span>
-        ${sidor.map(([id, txt, ikon]) => `<button class="navk" data-a="sida" data-v="${id}" aria-label="${txt}">${ik(ikon, 22)}<span>${txt}</span></button>`).join('')}${k.gn ? s('gnknapp', 'gnk') : ''}</nav>
+      <div class="bg" ${k.bild ? `style="--glasbild:url('${esc(k.bild)}')"` : ''}></div>
+      <nav class="nav ${k.gn ? 'med-gnk' : ''}"><span class="nav-logo">${A.navIkon('hem', 'mdi:home-variant')}</span>
+        ${sidor.map(([id, txt, ikon]) => `<button class="navk" data-a="sida" data-v="${id}" aria-label="${txt}">${A.navIkon(id, ikon)}<span>${txt}</span></button>`).join('')}${k.gn ? s('gnknapp', 'gnk') : ''}</nav>
       <main class="main">
         <header class="topp" data-s="topp"></header>
         <div class="sidor">
@@ -4004,16 +5512,21 @@ if (!window.Aura || window.Aura.v !== VER) {
           ${sida('varme', () => `<div class="lay vmlay">${s('vmlagen', 'kort portlagen')}${k.varme.map(x => s('varmekort', 'kort vmkort', x.e)).join('')}</div>`)}
           ${sida('portar', () => `<div class="lay portlay">${s('portlagen', 'kort portlagen')}${PORTTYPER.filter(t => k.portar.some(p => p.typ === t)).map(t => s('portgrupp', 'kort portkort', t)).join('')}</div>`)}
           ${sida('hushall', () => {
-            const hk = [k.spa && s('spa', 'kort hk-spa'), k.kaffe && s('kaffe', 'kort hk-kaffe'), k.dammar.length && s('dammsugare', 'kort hk-damm'),
-              k.vaxter.length && s('vaxter', 'kort rull-y hk-vaxt'),
-              k.buss && `<div class="kort busskort hk-buss">${s('buss', 'buss-in')}${s('busspaminn', 'buss-st')}</div>`,
-              `<div class="kort flex-kol hk-kal">${s('kalender', 'rull-y')}</div>`,
-              `<div class="kort flex-kol hk-todo">${kh('mdi:format-list-checks', 'Kom ihåg')}${s('todo', 'rull-y')}${k.attGora ? `<label class="todo-ny">${ik('mdi:plus', 18)}<input type="text" enterkeyhint="done" placeholder="Lägg till …" onkeydown="if (event.key === 'Enter') window.Aura.todoNy(this)"></label>` : ''}</div>`,
-              k.server && s('server', 'kort rull-y hk-server'),
-              `<div class="kort rull-y hk-inst">${kh('mdi:palette-swatch-outline', 'Utseende', s('diagpill', 'diag-slot'))}${s('tema', 'tema-slot')}<div class="kh" style="margin:14px 0 8px"><div class="kh-t"><span class="kh-ik">${ik('mdi:battery-heart-variant', 17)}</span>Batterier</div></div>${s('batterier')}
-                <div class="lankar" style="margin-top:12px">${LANKAR.map(([n, ikon, l, f]) => `<button class="lank" data-a="lank" data-v="${l}" style="--lc:${f}"><span class="lank-ik">${ik(ikon, 18)}</span>${n}</button>`).join('')}</div></div>`].filter(Boolean);
-            const kol = Math.ceil((hk.length + (k.spa ? 1 : 0)) / 2);
-            return `<div class="lay hhlay ${k.spa ? 'medspa' : ''}" style="--hhk:${kol};${k.spa ? `grid-template-columns:minmax(0, 1.3fr) repeat(${kol - 1}, minmax(0, 1fr))` : ''}">${hk.join('')}</div>`; })}
+            // Hushållet: bara hemmets saker. Spabad och Handla spänner två rader; blir det ett udda kort över blir det sista dubbelt så brett
+            const hoga = [k.spa && s('spa', 'kort hk-spa'),
+              k.handla ? s('handla', 'kort flex-kol hk-todo hlkort') : `<div class="kort flex-kol hk-todo hk-hog">${kh('mdi:format-list-checks', 'Kom ihåg')}${s('todo', 'rull-y')}${k.attGora ? `<label class="todo-ny">${ik('mdi:plus', 18)}<input type="text" enterkeyhint="done" placeholder="Lägg till …" onkeydown="if (event.key === 'Enter') window.Aura.todoNy(this)"></label>` : ''}</div>`].filter(Boolean);
+            const ovr = [k.kaffe && s('kaffe', 'kort hk-kaffe'), k.dammar.length && s('dammsugare', 'kort hk-damm'),
+              k.buss && `<div class="kort busskort hk-buss">${s('buss', 'buss-in')}${s('busspaminn', 'buss-st')}</div>`, k.vaxter.length && s('vaxter', 'kort rull-y hk-vaxt'),
+              `<div class="kort flex-kol hk-kal">${s('kalender', 'rull-y')}</div>`].filter(Boolean);
+            const n = ovr.length, kol = Math.max(1, Math.ceil(n / 2));
+            if (n % 2 && n > 1) ovr[n - 1] = ovr[n - 1].replace('class="kort ', 'class="kort hk-bred ');
+            if (n === 1) ovr[0] = ovr[0].replace('class="kort ', 'class="kort hk-hog ');
+            const mall = `grid-template-columns:${k.spa ? 'minmax(0, 1.3fr) ' : ''}minmax(0, 1.4fr) repeat(${kol}, minmax(0, 1fr))`;
+            return `<div class="lay hhlay ${k.spa ? 'medspa' : ''} ${k.handla ? 'medhl' : ''}" style="${mall}">${[...hoga, ...ovr].join('')}</div>`; })}
+          ${sida('system', () => `<div class="lay syslay medsrv"><div class="sys-vanster">${k.server ? s('server', 'kort sys-srv') : ''}${s('halsa', 'kort rull-y sys-halsa')}</div>
+            <div class="kort rull-y sys-tema">${kh('mdi:palette-swatch-outline', 'Utseende', s('diagpill', 'diag-slot'))}${s('tema', 'tema-slot')}</div>
+            <div class="kort flex-kol sys-batt">${kh('mdi:battery-heart-variant', 'Batterier')}<div class="rull-y sys-batt-l">${s('batterier', 'bat-lista')}</div>
+              <div class="lankar">${LANKAR.map(([n, ikon, l, f]) => `<button class="lank" data-a="lank" data-v="${l}" style="--lc:${f}"><span class="lank-ik">${ik(ikon, 18)}</span>${n}</button>`).join('')}</div></div></div>`)}
         </div>
       </main>
     </div>`;
@@ -4030,26 +5543,216 @@ if (!window.Aura || window.Aura.v !== VER) {
     return A.skalC;
   };
   A.hojd = (rot) => { const t = Math.max(0, rot.getBoundingClientRect().top + (window.scrollY || 0)); rot.style.setProperty('--h', (window.innerHeight - t) + 'px'); };
+  A._start = Date.now();
+  const TROG = { klimat: 30e3, vaderkort: 60e3, forslag: 10e3, elmini: 60e3, hero: 15e3, vnu: 30e3, vkoll: 60e3, vute: 60e3, vprog: 60e3, vsido: 30e3, vradar: 60e3,
+    elgraf: 60e3, elnu: 30e3, elstat: 60e3, elapp: 60e3, solkort: 30e3, halsa: 30e3, server: 15e3, batterier: 60e3, handelser: 15e3 };
   A.patcha = (el) => {
     const rot = A.rot(el);
     if (!rot || !A.k) return;
+    A.valkomstKoll(A.k);
     const k = A.k, sidor = A.sidor(k).map(x => x[0]);
     if (!sidor.includes(A.sida)) A.sida = 'hem';
     if (A.rum !== 'oversikt' && !k.rum[+A.rum]) A.rum = 'oversikt';
-    if (rot.dataset.sida !== A.sida) rot.dataset.sida = A.sida;
-    A.hojd(rot);
-    const nu = Date.now();
+    if (rot.dataset.sida !== A.sida) { rot.dataset.dir = A.dir || 'fram'; rot.dataset.sida = A.sida; rot.classList.add('intro'); clearTimeout(A._intro); A._intro = setTimeout(() => rot.classList.remove('intro'), 1700); }
+    // Mätningar av sidan (höjd, markeringar, textrullning) bara när något faktiskt ändrats – de tvingar webbläsaren att räkna om layouten
+    const sig = A.sida + '|' + innerWidth + 'x' + innerHeight + '|' + A.rum; let andrat = rot._sig !== sig; rot._sig = sig;
+    if (andrat) A.hojd(rot);
+    // Ny data (historik, prognos m.m.) eller nyss startat/tryckt: rita om allt direkt
+    const nu = Date.now(), nySida = andrat, nyssKlick = nu - (A._klickT || 0) < 4000 || nu - A._start < 20000 || A._tvinga; A._tvinga = false;
     rot.querySelectorAll(`.topp[data-s], .gnk[data-s], .sida[data-p="${A.sida}"] [data-s]`).forEach(n => {
       if (A.las && A.las.nod === n && nu < A.las.till) return;
       if (A.drag && n.contains(A.drag.t)) return;
+      // Tunga kort som ändras långsamt ritas om högst var N:e sekund (direkt efter ett tryck eller sidbyte)
+      const tr = TROG[n.dataset.s]; if (tr && n._t && !nySida && !nyssKlick && nu - n._t < tr) return; n._t = nu;
       let h;
       try { h = A.S[n.dataset.s](n.dataset.arg, k); } catch (e) { console.error('Aura', n.dataset.s, e); h = `<div class="fel">Fel i ${esc(n.dataset.s)}: ${esc(e.message)}</div>`; }
-      if (n._h !== h) { n.innerHTML = h; n._h = h; n.style.display = h ? '' : 'none'; }
+      if (n._h !== h) { n.innerHTML = h; n._h = h; n.style.display = h ? '' : 'none'; andrat = true; }
     });
+    if (nu - (A._prickT || 0) > 5000 || andrat) { A._prickT = nu; A.prickSatt(rot, k); }
+    if (!andrat) return A.tickRot(rot, nu);
+    rot.classList.toggle('med-gnchip', !!rot.querySelector('.gnchip'));
+    A.glidare(rot);
+    A.rullText(rot);
+    A.merKoll(rot);
+    // Priskurvan som går att rulla (mobilen): visa timmen just nu i mitten första gången
+    rot.querySelectorAll('.staplar-rull').forEach(r => { if (r._centr || r.scrollWidth <= r.clientWidth + 4) return; const n = r.querySelector('.stapel.nu'); if (!n) return;
+      const nb = n.getBoundingClientRect(), rb = r.getBoundingClientRect(); if (!rb.width) return;
+      r._centr = true; r.scrollLeft = Math.max(0, r.scrollLeft + nb.left - rb.left - rb.width / 2 + nb.width / 2); });
+    { const v = rot.querySelector('.vl-svg'); if (v && v.clientWidth && v.clientHeight) { const a = Math.round(v.clientWidth / v.clientHeight * 20) / 20; if (a !== A._vlAsp) { A._vlAsp = a; A.patchaSnart(); } } }
     A.tickRot(rot, nu);
   };
+  // ═════════════ Viloskärm: väderlandskapet, stor klocka och nästa buss när surfplattan inte rörts på en stund ═════════════
+  A.vilo = { t: Date.now(), pa: false, iv: null, dx: 0 };
+  A.viloRor = () => { A.vilo.t = Date.now(); };
+  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(t => window.addEventListener(t, A.viloRor, { capture: true, passive: true }));
+  A.viloRot = () => { const el = [...A.kort].find(x => x.isConnected); return el && A.rot(el); };
+  A.viloKoll = () => { const k = A.k; if (!k || !k.vilo || A.vilo.pa || document.hidden) return;
+    if (!(window.matchMedia && matchMedia('(min-width:1000px) and (min-height:580px)').matches)) return;
+    if (A.hlStor || document.querySelector('#aura-handla, #aura-butik, #aura-erbj, #aura-valkommen, #aura-larm, #aura-gn')) { A.vilo.t = Date.now(); return; }
+    if (Date.now() - A.vilo.t > k.vilo * 6e4) A.viloPa(); };
+  setInterval(A.viloKoll, 10000);
+  A.viloPa = () => { const rot = A.viloRot(); if (!rot) return; A.vilo.pa = true;
+    const v = document.createElement('div'); v.className = 'vilo'; v.setAttribute('role', 'button'); v.setAttribute('aria-label', 'Väck skärmen');
+    v.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); A.viloAv(); });
+    rot.appendChild(v); A.viloRita(); A.vilo.iv = setInterval(A.viloRita, 20000); requestAnimationFrame(() => v.classList.add('syns'));
+    clearTimeout(A.vilo.gom); A.vilo.gom = setTimeout(() => A.vilo.pa && rot.classList.add('vilo-pa'), 800); };
+  A.viloAv = () => { const rot = A.viloRot(), v = rot && rot.querySelector('.vilo'); clearInterval(A.vilo.iv); clearTimeout(A.vilo.gom); if (rot) rot.classList.remove('vilo-pa'); A.vilo.pa = false; A.vilo.t = Date.now();
+    A.ignoreraKlick = true; setTimeout(() => { A.ignoreraKlick = false; }, 450);
+    if (v) { v.classList.remove('syns'); setTimeout(() => v.remove(), 600); } };
+  A.viloRita = () => { const rot = A.viloRot(), v = rot && rot.querySelector('.vilo'), k = A.k; if (!v || !k) return;
+    const nu = new Date(), w = S(k.vader), sol = S('sun.sun'), sa = sol ? sol.attributes : {};
+    const e = sa.elevation != null ? +sa.elevation : -10, az = sa.azimuth != null ? +sa.azimuth : 180, c = w ? w.state || '' : '';
+    const vt = /lightning/.test(c) ? 'aska' : /snow/.test(c) ? 'sno' : /rain|pour|hail/.test(c) ? 'regn' : c === 'fog' ? 'dimma' : c === 'cloudy' ? 'moln' : /partly|windy|exceptional/.test(c) ? 'halvklart' : 'klart';
+    const vi = A.vind(k), alla = A.allaLampor(k), lampor = alla.length ? alla.some(id => A.ljus(id).on) : e < 0;
+    // Landskapet i sitt breda originalformat längst ner (så huset syns), himlen fortsätter uppåt i samma färg
+    // Egna id:n (vv) så att viloskärmen inte lånar väderkortets färger, och bara ritas om när något faktiskt ändrats
+    const nyckel = [Math.round(e), Math.round(az / 10), vt, Math.round(vi ? vi.ms : 0), lampor].join('|');
+    if (v._nyckel !== nyckel) { v._nyckel = nyckel;
+      const l = A.landskap({ e, az, v: vt, vind: Math.round(vi ? vi.ms : 0), lampor, u: 'vv', asp: 2.63, djur: true });
+      const hT = (l.svg.match(/stop-color="(#[0-9A-Fa-f]{6})"/) || [])[1] || '#0B1030';
+      v.style.background = `linear-gradient(180deg, color-mix(in srgb, ${hT} 55%, #000), ${hT} 70%)`;
+      v._bild = l.svg.replace('class="vl-svg"', 'class="vilo-svg"').replace('preserveAspectRatio="xMidYMid slice"', 'preserveAspectRatio="xMidYMax meet"'); v._nyBild = true; }
+    const temp = w && w.attributes.temperature != null ? Math.round(w.attributes.temperature) : null;
+    const rader = [];
+    if (w) rader.push(['mdi:thermometer', `${temp != null ? (temp < 0 ? '−' + Math.abs(temp) : temp) + '°' : ''} · ${esc(A.vtext(c))}`]);
+    const bd = k.buss && A.bussData(k), n = bd && bd.avg[0];
+    if (n) { const min = Math.max(0, Math.round((n.t - Date.now()) / 6e4)); if (min < 90) rader.push(['mdi:bus', `${bd.linje ? 'Buss ' + esc(bd.linje) + ' ' : 'Bussen '}mot ${esc(String(bd.riktning).replace(/^mot\s+/i, ''))} ${min <= 0 ? 'går nu' : `om ${min} min`}`]); }
+    // Elpriset, diskret: pris nu, billigaste tiden och en liten kurva över de närmaste timmarna
+    try { const d = k.el && A.elData(k);
+      if (d && d.nu != null) { const fr = d.timmar.filter(x => x.i >= d.nuIdx).slice(0, 16), mx = Math.max(...fr.map(x => x.p), .01);
+        const kurva = fr.length > 3 ? `<span class="vilo-el">${fr.map((x, j) => `<i style="height:${Math.max(12, x.p / mx * 100).toFixed(0)}%;${j === 0 ? 'opacity:1;background:#fff' : ''}"></i>`).join('')}</span>` : '';
+        rader.push(['mdi:lightning-bolt', `${kr(d.nu)} kr/kWh${d.basta && d.basta.txt ? `<em> · billigast ${esc(d.basta.txt)}</em>` : ''}${kurva}`]); } } catch (e) {}
+    // Texten glider lite varannan minut så att inget bränns in i skärmen
+    const steg = Math.floor(Date.now() / 12e4) % 6, dx = [0, 14, 28, 20, 6, -8][steg], dy = [0, -10, 4, 12, -6, 8][steg];
+    const natt = nu.getHours() >= 23 || nu.getHours() < 6;
+    v.classList.toggle('natt', natt);
+    if (!v.querySelector('.vilo-bild')) v.innerHTML = `<div class="vilo-bild"></div><div class="vilo-skugga"></div><div class="vilo-in"></div><div class="vilo-tips">Tryck var som helst</div>`;
+    if (v._nyBild) { v.querySelector('.vilo-bild').innerHTML = v._bild; v._nyBild = false; }
+    const tin = v.querySelector('.vilo-in'), html = `<div class="vilo-tid">${hm(nu)}</div>
+      <div class="vilo-dat">${nu.toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+      ${rader.map(([i, t]) => `<div class="vilo-rad"><span class="vilo-ik">${ik(i, 20)}</span><span>${t}</span></div>`).join('')}`;
+    tin.style.transform = `translate(${dx}px, ${dy}px)`; if (tin._h !== html) { tin.innerHTML = html; tin._h = html; } };
+  // ═════════════ Hälsokoll ═════════════
+  const sedanTxt = (t) => { const m = (Date.now() - t) / 6e4; return m < 60 ? `${Math.max(1, Math.round(m))} min` : m < 1440 ? `${Math.round(m / 60)} tim` : `${Math.round(m / 1440)} ${Math.round(m / 1440) === 1 ? 'dag' : 'dagar'}`; };
+  // Allt som Aura själv använder (från mitt_hem) – en pryl som slutar svara här märks direkt på skärmen
+  A.auraEnt = () => { const v = A._v || {}; if (A._auraEntV === v) return A._auraEnt; const ut = new Set(), st = A.hass.states;
+    const ga = (x) => { if (typeof x === 'string') { if (/^[a-z_]+\.[a-z0-9_]+$/.test(x) && st[x]) ut.add(x); } else if (Array.isArray(x)) x.forEach(ga); else if (x && typeof x === 'object') Object.values(x).forEach(ga); };
+    Object.entries(v).forEach(([kk, x]) => kk.startsWith('_') && ga(x)); A._auraEntV = v; A._auraEnt = ut; return ut; };
+  // HA:s egen reparationslista (Inställningar → Reparationer) – hämtas var femte minut
+  A.repar = { t: 0, l: [] };
+  A.hamtaRepar = () => { if (Date.now() - A.repar.t < 3e5 || !A.hass.callWS) return; A.repar.t = Date.now();
+    A.hass.callWS({ type: 'repairs/list_issues' }).then(r => { A.repar.l = ((r && r.issues) || []).filter(x => !x.ignored && !x.dismissed_version); A._halsa = null; A.patchaSnart(); }).catch(() => {}); };
+  const SAKER = ['door', 'window', 'opening', 'garage_door', 'smoke', 'moisture', 'gas', 'safety', 'carbon_monoxide', 'tamper'];
+  A.halsa = (k) => {
+    if (A._halsa && Date.now() - A._halsa.t < 30000) return A._halsa.d;
+    A.hamtaRepar();
+    const st = A.hass.states, reg = A.hass.entities || {}, dev = A.hass.devices || {}, ign = (k.halsaIgn || []).map(x => String(x).toLowerCase()), aura = A.auraEnt();
+    const per = {};
+    Object.keys(st).forEach(id => { const r = reg[id] || {}, dom = id.split('.')[0];
+      if (r.hidden || r.entity_category === 'diagnostic' || ['automation', 'update', 'button', 'event', 'scene', 'script'].includes(dom)) return;
+      const nyckel = r.device_id || ('ent:' + id); (per[nyckel] = per[nyckel] || []).push(id); });
+    const viktigt = [], ovrigt = [];
+    Object.entries(per).forEach(([nyckel, ids]) => { const borta = ids.filter(id => st[id].state === 'unavailable');
+      // En pryl räknas som nere när (nästan) allt den har slutat svara – inte när enstaka tillval saknas
+      if (!borta.length || borta.length < Math.max(1, ids.length * .8)) return;
+      const d = dev[nyckel], namn = (d && (d.name_by_user || d.name)) || (st[borta[0]].attributes.friendly_name || borta[0]);
+      if (ign.some(x => namn.toLowerCase().includes(x) || borta[0].includes(x))) return;
+      const saker = ids.some(id => /^(alarm_control_panel|lock|camera|siren)\./.test(id) || (id.startsWith('binary_sensor.') && SAKER.includes(st[id].attributes.device_class)));
+      const anv = ids.some(id => aura.has(id));
+      const x = { namn, id: borta[0], t: Math.min(...borta.map(id => Date.parse(st[id].last_changed) || Date.now())), varfor: saker ? 'säkerhet' : anv ? 'används i Aura' : '' };
+      (saker || anv ? viktigt : ovrigt).push(x); });
+    viktigt.sort((a, b) => a.t - b.t); ovrigt.sort((a, b) => a.t - b.t);
+    // Låga batterier (brandvarnare, dörrgivare …)
+    const batt = Object.keys(st).filter(id => id.startsWith('sensor.') && st[id].attributes.device_class === 'battery' && !(reg[id] || {}).hidden)
+      .map(id => ({ id, v: parseFloat(st[id].state), namn: String(st[id].attributes.friendly_name || id).replace(/\s*(batteri(nivå)?|battery( level)?)$/i, '') }))
+      .filter(x => !isNaN(x.v) && x.v < 15 && !/iphone|telefon|phone|tab|ipad|sm-/i.test(x.namn + x.id) && !ign.some(y => x.namn.toLowerCase().includes(y)));
+    const auto = Object.keys(st).filter(id => id.startsWith('automation.') && st[id].state === 'unavailable');
+    const repar = A.repar.l.filter(x => ['error', 'critical'].includes(x.severity)), reparV = A.repar.l.length - repar.length;
+    const upd = Object.keys(st).filter(id => id.startsWith('update.') && st[id].state === 'on' && !(reg[id] || {}).hidden)
+      .map(id => ({ id, namn: String(st[id].attributes.title || st[id].attributes.friendly_name || id).replace(/\s*(uppdatering|update)$/i, ''), ny: st[id].attributes.latest_version, core: /home_assistant_(core|operating_system|supervisor)/.test(id) }))
+      .sort((a, b) => b.core - a.core);
+    const dg = A.diagnos();
+    const nViktigt = viktigt.length + batt.length + (auto.length ? 1 : 0) + (repar.length ? 1 : 0) + (dg.saknas.length ? 1 : 0);
+    const d = { viktigt, ovrigt, batt, auto, repar, reparV, upd, dg, nViktigt, antal: nViktigt };
+    A._halsa = { t: Date.now(), d }; return d; };
+  A.halsaAlla = false;
+  R.halsa = (_, k) => {
+    const h = A.halsa(k);
+    const rad = (ikon, f, namn, txt, attr) => `<button class="hl-r" ${attr} style="--hf:${f}"><span>${ik(ikon, 17)}</span><b>${esc(namn)}</b><small>${txt}</small></button>`;
+    const rub = (t) => `<div class="hl-rub">${t}</div>`;
+    const vik = [
+      ...h.viktigt.map(x => rad('mdi:lan-disconnect', 'var(--fel)', x.namn, `svarar inte · ${sedanTxt(x.t)}`, `data-a="info" data-e="${esc(x.id)}"`)),
+      ...h.batt.map(x => rad('mdi:battery-alert-variant-outline', 'var(--fel)', x.namn, `batteri ${Math.round(x.v)} %`, `data-a="info" data-e="${esc(x.id)}"`)),
+      h.repar.length ? rad('mdi:wrench-outline', 'var(--fel)', `HA har ${h.repar.length} ${h.repar.length === 1 ? 'problem' : 'problem'} att reparera`, 'öppna reparationer', 'data-a="lank" data-v="/config/repairs"') : '',
+      h.auto.length ? rad('mdi:robot-confused-outline', 'var(--fel)', `${h.auto.length} ${h.auto.length === 1 ? 'automation fungerar' : 'automationer fungerar'} inte`, 'radera eller rätta', 'data-a="lank" data-v="/config/automation/dashboard"') : ''].filter(Boolean);
+    const dg = h.dg, auraRad = rad('mdi:stethoscope', dg.saknas.length ? 'var(--varn)' : 'var(--ok)', `Aura v${esc(dg.ver)}`, dg.saknas.length ? `${dg.saknas.length} ${dg.saknas.length === 1 ? 'inställning saknar' : 'inställningar saknar'} sin pryl` : `inställningarna ok${dg.start ? ' · start ' + esc(dg.start.split(' · ')[0]) : ''}`, 'data-a="diagnos"');
+    const upd = h.upd.map(x => rad('mdi:package-up', 'var(--varn)', x.namn, x.ny ? `ny version ${esc(String(x.ny))}` : 'uppdatering finns', `data-a="info" data-e="${esc(x.id)}"`));
+    const ovr = h.ovrigt.length ? `<button class="hl-r hl-ovr" data-a="halsaalla" style="--hf:var(--dim)"><span>${ik('mdi:devices', 17)}</span><b>${h.ovrigt.length} andra ${h.ovrigt.length === 1 ? 'pryl svarar' : 'prylar svarar'} inte</b><small>${ik(A.halsaAlla ? 'mdi:chevron-up' : 'mdi:chevron-down', 16)}</small></button>`
+      + (A.halsaAlla ? h.ovrigt.map(x => rad('mdi:lan-disconnect', 'var(--dim)', x.namn, `${sedanTxt(x.t)}`, `data-a="info" data-e="${esc(x.id)}"`)).join('') : '') : '';
+    const pill = h.nViktigt ? `<span class="pill fel">${h.nViktigt} viktigt</span>` : h.upd.length ? `<span class="pill varn">${h.upd.length} ${h.upd.length === 1 ? 'uppdatering' : 'uppdateringar'}</span>` : `<span class="pill ok">Allt fungerar</span>`;
+    return kh('mdi:heart-pulse', 'Hälsa', pill) + `<div class="hl-rader">
+      ${rub('Viktigt')}${vik.length ? vik.join('') : `<div class="hl-okrad">${ik('mdi:shield-check-outline', 17)}Larm, dörrar, kameror och allt Aura använder svarar</div>`}
+      ${upd.length ? rub('Uppdateringar') + upd.join('') : ''}
+      ${rub('Aura')}${auraRad}${ovr ? rub('Övrigt') + ovr : ''}</div>`;
+  };
+  // ═════════════ Prickar i menyn: något väntar på en sida ═════════════
+  A.prickar = (k) => { const p = {};
+    try { if ((k.dorrar || []).some(id => S(id) && S(id).state === 'on') || (k.larm && S(k.larm) && S(k.larm).state === 'triggered')) p.sakerhet = S(k.larm) && S(k.larm).state === 'triggered' ? 'fel' : 'varn'; } catch (e) {}
+    try { const d = k.el && A.elData(k); if (d && d.nu != null && (d.nu < k.billig || (d.basta && d.nuIdx >= d.basta.i && d.nuIdx < d.basta.i + 3))) p.energi = 'ok'; } catch (e) {}
+    try { if ((k.vaxter || []).some(v => { const x = tal(v.sensor); return x != null && x < (+v.min || 30); })) p.hushall = 'info'; } catch (e) {}
+    try { const V = A.varningar(k); if (V && V.aktiv) p.vader = 'fel'; } catch (e) {}
+    try { if (A.halsa(k).nViktigt) p.system = 'fel'; } catch (e) {}
+    return p; };
+  A.prickSatt = (rot, k) => { const p = A.prickar(k);
+    rot.querySelectorAll('.navk[data-v]').forEach(b => { const f = p[b.dataset.v] || ''; if ((b.dataset.prick || '') !== f) { if (f) b.dataset.prick = f; else delete b.dataset.prick; } }); };
+  // Kort som har mer text än som får plats: tona ut nederkanten och visa en "Mer"-knapp som rullar vidare
+  A.merKoll = (rot) => rot.querySelectorAll(`.sida[data-p="${A.sida}"] .vlay > .kort.rull-y`).forEach(c => {
+    if (!c._merLyss) { c._merLyss = true; c.addEventListener('scroll', () => A.merSatt(c), { passive: true }); }
+    A.merSatt(c); });
+  A.merSatt = (c) => { const mer = c.scrollHeight - c.scrollTop - c.clientHeight > 8; c.classList.toggle('har-mer', mer);
+    let b = c.querySelector(':scope > .mer-knapp');
+    if (mer && !b) { b = document.createElement('button'); b.className = 'mer-knapp'; b.innerHTML = 'Mer ' + ik('mdi:chevron-down', 16);
+      b.addEventListener('click', (e) => { e.stopPropagation(); c.scrollBy({ top: c.clientHeight * .7, behavior: 'smooth' }); }); c.appendChild(b); }
+    if (!mer && b) b.remove(); };
+  // Markeringen glider och töjs mellan flikarna när man byter, som i nya iPhone
+  A._glid = {};
+  A.glidare = (rot) => {
+    const lugn = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    [['.flikar', '.flik.pa'], ['.nav', `.navk[data-v="${A.sida}"]`], ['.larm .seg', 'button.pa'], ['.hand-filter', 'button.pa'], ['.kam-tumm', '.kam.tumm.pa'], ['.mflikar', 'button.pa'], ['.vk-vx', 'button.pa']].forEach(([sel, aktivSel]) => {
+      const c = [...rot.querySelectorAll(sel)].find(x => x.offsetWidth) || rot.querySelector(sel); if (!c) return;
+      A.glidEl(c, c.querySelector(':scope > ' + aktivSel), sel, lugn);
+    });
+  };
+  // Text som inte får plats rullar sakta fram och tillbaka (förslagen uppåt, låttitlar i sidled)
+  A.rullText = (rot) => {
+    rot.querySelectorAll('.fs-rull').forEach(c => { const i = c.firstElementChild; if (!i || !c.clientHeight) return; const d = i.scrollHeight - c.clientHeight;
+      c.classList.toggle('rullar', d > 2); if (d > 2) { c.style.setProperty('--d', -d + 'px'); c.style.setProperty('--t', (5 + d / 9).toFixed(1) + 's'); } });
+    rot.querySelectorAll('.mq').forEach(c => { const i = c.firstElementChild; if (!i || !c.clientWidth) return; const d = i.scrollWidth - c.clientWidth;
+      c.classList.toggle('rullar', d > 2); if (d > 2) { c.style.setProperty('--d', -(d + 4) + 'px'); c.style.setProperty('--t', (6 + d / 18).toFixed(1) + 's'); } });
+  };
+  A.glidEl = (c, akt, sel, lugn) => {
+      let g = c.querySelector(':scope > .glid');
+      if (!akt || !akt.offsetWidth) { if (g) g.style.display = 'none'; return; }
+      if (!g) { g = document.createElement('i'); g.className = 'glid'; c.prepend(g); }
+      c.classList.add('medglid'); g.style.display = '';
+      const r = { x: akt.offsetLeft, y: akt.offsetTop, w: akt.offsetWidth, h: akt.offsetHeight }, f = A._glid[sel];
+      Object.assign(g.style, { transform: `translate(${r.x}px, ${r.y}px)`, width: r.w + 'px', height: r.h + 'px' });
+      A._glid[sel] = r;
+      if (!f || lugn || (f.x === r.x && f.y === r.y && f.w === r.w && f.h === r.h) || !g.animate) return;
+      // Mitt i rörelsen sträcker sig markeringen över båda flikarna, som en droppe
+      const x0 = Math.min(f.x, r.x), x1 = Math.max(f.x + f.w, r.x + r.w), y0 = Math.min(f.y, r.y), y1 = Math.max(f.y + f.h, r.y + r.h);
+      const mw = Math.max(r.w, (x1 - x0) * .78), mh = Math.max(r.h, (y1 - y0) * .78), mx = (x0 + x1) / 2 - mw / 2, my = (y0 + y1) / 2 - mh / 2;
+      g.animate([
+        { transform: `translate(${f.x}px, ${f.y}px)`, width: f.w + 'px', height: f.h + 'px' },
+        { transform: `translate(${mx}px, ${my}px) scale(1, .94)`, width: mw + 'px', height: mh + 'px', offset: .45 },
+        { transform: `translate(${r.x}px, ${r.y}px)`, width: r.w + 'px', height: r.h + 'px' }],
+        { duration: 520, easing: 'cubic-bezier(.3,1.25,.45,1)' });
+  };
+  // Vid ändrad storlek (vridd surfplatta m.m.) flyttas markeringen direkt, utan att glida
+  if (!window.__auraGlidStorlek) { window.__auraGlidStorlek = true; let t = 0;
+    window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { A._glid = {}; A.kort.forEach(el => { const r = A.rot(el); if (r) A.glidare(r); }); }, 120); }); }
   A.patchaAlla = () => A.kort.forEach(el => el.isConnected ? A.patcha(el) : A.kort.delete(el));
-  A.patchaSnart = () => { if (A._snart) return; A._snart = requestAnimationFrame(() => { A._snart = 0; A.patchaAlla(); }); };
+  A.patchaSnart = () => { A._tvinga = true; if (A._snart) return; A._snart = requestAnimationFrame(() => { A._snart = 0; A.patchaAlla(); }); };
   window.addEventListener('resize', () => A.kort.forEach(el => { const r = A.rot(el); if (r) A.hojd(r); }));
   A.tickRot = (rot, nu) => {
     rot.querySelectorAll('.radar').forEach(el => { if (!el.dataset.klar || el.dataset.tema !== (A.k && A.k.tema) || nu - (el._t || 0) > 10 * 6e4) { if (el.offsetParent) A.radarInit(el); } });
@@ -4082,21 +5785,22 @@ if (!window.Aura || window.Aura.v !== VER) {
   }, 1000);
 
   // ═════════════ Tryck och gester ═════════════
-  A.byt = (sida) => { if (A.sida !== sida) { A.sida = sida; minne('sida', sida); try { window.scrollTo({ top: 0 }); } catch (e) {} } A.vibb(6); A.patchaAlla(); };
+  A.byt = (sida) => { if (A.sida !== sida) { const ord = A.SIDOR.map(x => x[0]); A.dir = ord.indexOf(sida) < ord.indexOf(A.sida) ? 'bak' : 'fram'; A.sida = sida; minne('sida', sida); try { window.scrollTo({ top: 0 }); } catch (e) {} } A.vibb(6); A.patchaAlla(); };
   A.lasa = (input) => { A.las = { nod: input.closest('[data-s]'), till: Infinity };
     const slapp = () => { if (A.las) A.las.till = Date.now() + 1500; window.removeEventListener('pointerup', slapp, true); };
     window.addEventListener('pointerup', slapp, true); };
   A.volym = (input) => { A.tj('media_player', 'volume_set', { entity_id: input.dataset.vol, volume_level: +input.value / 100 }); if (A.las) A.las.till = Date.now() + 1500; };
-  A.klick = (e, rot) => {
+  A.klick = (e, rot) => { A._klickT = Date.now();
+    { const bb = e.target.closest('[data-a]'); if (bb && rot.contains(bb) && (bb.closest('.larm-meny') || bb.dataset.a === 'larmmenystang')) { A.larmMenyStang(); if (bb.dataset.a === 'larmmenystang') return; } }
     const b = e.target.closest('[data-a]');
     if (!b || !rot.contains(b) || A.ignoreraKlick) return;
     e.stopPropagation();
     const a = b.dataset.a, k = A.k, id = b.dataset.e;
     const sattOpt = (ids, on) => ids.forEach(x => { A.opt[x] = { on, till: Date.now() + 4000 }; });
-    if (a === 'sida') return A.byt(b.dataset.v);
+    if (a === 'sida') { if (A.hlStor) { A.hlStor = false; A.hlStorSynk(); } return A.byt(b.dataset.v); }
     if (a === 'tema') {
       A.temaVal = b.dataset.v; minne('tema', A.temaVal); A.k.tema = A.temaVal; A.skalK = '';
-      A.kort.forEach(el => { const r = A.rot(el); if (r) { r.classList.remove('ljus', 'mork', 'noir'); r.classList.add(...A.temaKlass(A.temaVal).split(' ')); } });
+      A.kort.forEach(el => { const r = A.rot(el); if (r) { r.classList.remove('ljus', 'mork', 'noir', 'glas', 'linne', 'aurora'); r.classList.add(...A.temaKlass(A.temaVal).split(' ')); } });
       A.vibb(8); return A.patchaAlla();
     }
     if (a === 'busstid') { A.bussVal = ((A.bussVal || 0) + (+b.dataset.v) + 1440) % 1440; A.vibb(6); return A.patchaAlla(); }
@@ -4196,6 +5900,20 @@ if (!window.Aura || window.Aura.v !== VER) {
       } else A.kaffeVal = { prog, t: Date.now() };
       return A.patchaAlla();
     }
+    if (a === 'handla') { const klar = b.dataset.k === '1'; b.classList.toggle('klar', !klar); A.vibb(8);
+      const lid = A.hlId(k); A.tj('todo', 'update_item', { entity_id: lid, item: b.dataset.u, status: klar ? 'needs_action' : 'completed' }).then(() => A.todoUppd(lid)); return; }
+    if (a === 'handlany') return A.handlaPop(k);
+    if (a === 'hlstor') return A.hlStorByt(!A.hlStor);
+    if (a === 'larmmeny') return A.larmMeny(b, k);
+    if (a === 'halsaalla') { A.halsaAlla = !A.halsaAlla; A.vibb(6); return A.patchaAlla(); }
+    if (a === 'vkvy') { A.vkVy = b.dataset.v; try { localStorage.setItem('aura.vkvy', A.vkVy); } catch (e) {} A.vibb(6); return A.patchaAlla(); }
+    if (a === 'hlsnabb') { b.classList.add('lagd'); return A.handlaLagg(k, b.dataset.v); }
+    if (a === 'hhflik') { A.hhFlik = b.dataset.v; try { localStorage.setItem('aura.hhflik', A.hhFlik); } catch (e) {} const c = b.closest('.hk-ib'); if (c) c.dataset.f = A.hhFlik; A.vibb(6); return; }
+    if (a === 'butik') return A.butikslage(k);
+    if (a === 'erbj') return A.erbjPop(k);
+    if (a === 'hlval') { A.hlVal = +b.dataset.v || 0; try { localStorage.setItem('aura.hlval', A.hlVal); } catch (e) {} A.vibb(6); return A.patchaAlla(); }
+    if (a === 'handlarensa') { const id = A.hlId(k);
+      A.hass.callService('todo', 'remove_completed_items', {}, { entity_id: id }).catch(() => Promise.all((A.todo[id] || []).filter(x => x.status === 'completed').map(x => A.hass.callService('todo', 'remove_item', { entity_id: id, item: x.uid }).catch(() => {})))).then(() => A.todoUppd(id)); return; }
     if (a === 'todo') { const klar = b.dataset.k === '1'; b.classList.toggle('klar', !klar);
       A.tj('todo', 'update_item', { entity_id: k.attGora, item: b.dataset.u, status: klar ? 'needs_action' : 'completed' }).then(() => A.todoUppd(k.attGora)); return; }
     if (a === 'todorensa') { const klara = (A.todo[k.attGora] || []).filter(x => x.status === 'completed');
@@ -4257,7 +5975,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     const s = S(id);
     if (!s) return;
     document.getElementById('aura-ljus')?.remove();
-    const k = A.k, mork = k.tema !== 'ljus', noir = k.tema === 'noir', info = A.lampInfo(k, id), a = s.attributes, L = A.ljus(id);
+    const k = A.k, mork = !A.arLjus(k.tema), noir = /noir|glas|aurora/.test(k.tema), info = A.lampInfo(k, id), a = s.attributes, L = A.ljus(id);
     const lagen = a.supported_color_modes || [];
     const harTemp = lagen.includes('color_temp'), harFarg = lagen.some(m => ['hs', 'rgb', 'rgbw', 'rgbww', 'xy'].includes(m));
     const T = noir ? { bg: '#141210', y2: '#1E1B17', y3: '#2A2621', tx: '#F5EFE6', dim: 'rgba(245,239,230,.58)', acc: k.accent || '#D4AF7A' } : mork ? { bg: '#111427', y2: '#1A1E36', y3: '#232846', tx: '#EEF0FF', dim: 'rgba(238,240,255,.58)', acc: k.accent || '#7568FF' }
@@ -4273,7 +5991,7 @@ if (!window.Aura || window.Aura.v !== VER) {
       @keyframes lpin { from { opacity:0; } } @keyframes lpupp { from { transform:translateY(40px) scale(.97); opacity:0; } }
       #aura-ljus * { box-sizing:border-box; }
       #aura-ljus button { font:inherit; color:inherit; border:0; background:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
-      .lp { width:min(420px, 94vw); max-height:92vh; overflow-y:auto; padding:22px; border-radius:32px; background:${T.bg}; box-shadow:0 40px 100px rgba(0,0,0,.35);
+      .lp { width:min(420px, 94vw); max-height:92vh; max-height:calc(100dvh - 24px); overflow-y:auto; padding:22px; border-radius:32px; background:${T.bg}; box-shadow:0 40px 100px rgba(0,0,0,.35);
         animation:lpupp .45s cubic-bezier(.22,1,.36,1) both; scrollbar-width:none; }
       @media (max-width:600px) { #aura-ljus { place-items:end center; } .lp { width:100vw; border-radius:32px 32px 0 0; padding-bottom:calc(22px + env(safe-area-inset-bottom, 0px)); } }
       .lp-topp { display:flex; align-items:center; gap:12px; }
@@ -4340,7 +6058,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     const V = A.varningar(k);
     if (!V || !V.aktiv) return;
     document.getElementById('aura-varn')?.remove();
-    const mork = k.tema !== 'ljus', noir = k.tema === 'noir';
+    const mork = !A.arLjus(k.tema), noir = /noir|glas|aurora/.test(k.tema);
     const T = noir ? { bg: '#141210', y2: '#1E1B17', tx: '#F5EFE6', dim: 'rgba(245,239,230,.6)' } : mork ? { bg: '#111427', y2: '#1A1E36', tx: '#EEF0FF', dim: 'rgba(238,240,255,.6)' } : { bg: '#FBF9F5', y2: '#F2EDE5', tx: '#1E1A15', dim: 'rgba(30,26,21,.58)' };
     const FARG = (n) => /röd|red|extreme|^3$|hög/i.test(n) ? '#E5484D' : /orange|severe|^2$/i.test(n) ? '#F08A24' : /gul|yellow|moderate|^1$/i.test(n) ? '#E8B10E' : '#4D96FF';
     const NAMN = (n) => /röd|red|extreme|^3$/i.test(n) ? 'Röd varning' : /orange|severe|^2$/i.test(n) ? 'Orange varning' : /gul|yellow|moderate|^1$/i.test(n) ? 'Gul varning' : n ? n : 'Meddelande';
@@ -4354,8 +6072,8 @@ if (!window.Aura || window.Aura.v !== VER) {
         font-family:Manrope,system-ui,sans-serif; color:${T.tx}; animation:vpin .3s ease both; }
       @keyframes vpin { from { opacity:0; } } @keyframes vpupp { from { transform:translateY(40px) scale(.97); opacity:0; } }
       #aura-varn * { box-sizing:border-box; } #aura-varn button { font:inherit; color:inherit; border:0; background:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
-      .vpp { width:min(560px, 94vw); max-height:88vh; overflow-y:auto; padding:22px; border-radius:32px; background:${T.bg}; box-shadow:0 40px 100px rgba(0,0,0,.35); animation:vpupp .45s cubic-bezier(.22,1,.36,1) both; scrollbar-width:none; overscroll-behavior:contain; }
-      @media (max-width:600px) { #aura-varn { place-items:end center; } .vpp { width:100vw; max-height:86vh; border-radius:32px 32px 0 0; padding-bottom:calc(22px + env(safe-area-inset-bottom, 0px)); } }
+      .vpp { width:min(560px, 94vw); max-height:88vh; max-height:calc(100dvh - 24px); overflow-y:auto; padding:22px; border-radius:32px; background:${T.bg}; box-shadow:0 40px 100px rgba(0,0,0,.35); animation:vpupp .45s cubic-bezier(.22,1,.36,1) both; scrollbar-width:none; overscroll-behavior:contain; }
+      @media (max-width:600px) { #aura-varn { place-items:end center; } .vpp { width:100vw; max-height:86vh; max-height:calc(100dvh - 24px); border-radius:32px 32px 0 0; padding-bottom:calc(22px + env(safe-area-inset-bottom, 0px)); } }
       .vpp-topp { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
       .vpp-topp small { display:block; font-size:11.5px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:${T.dim}; } .vpp-topp b { display:block; font-size:22px; font-weight:800; letter-spacing:-.03em; }
       .vpp-x { width:40px; height:40px; border-radius:50%; background:${T.y2} !important; font-size:18px; flex:none; }
@@ -4401,7 +6119,7 @@ if (!window.Aura || window.Aura.v !== VER) {
   };
   A.larmFraga = (k, kl, rubrik, fortsatt) => {
     document.getElementById('aura-larmkoll')?.remove();
-    const mork = k.tema !== 'ljus', noir = k.tema === 'noir';
+    const mork = !A.arLjus(k.tema), noir = /noir|glas|aurora/.test(k.tema);
     const T = noir ? { bg: '#141210', y2: '#1E1B17', tx: '#F5EFE6', dim: 'rgba(245,239,230,.6)', acc: k.accent || '#D4AF7A' } : mork ? { bg: '#111427', y2: '#1A1E36', tx: '#EEF0FF', dim: 'rgba(238,240,255,.6)', acc: k.accent || '#7568FF' }
       : { bg: '#FBF9F5', y2: '#F2EDE5', tx: '#1E1A15', dim: 'rgba(30,26,21,.58)', acc: k.accent || '#B07D3A' };
     const F = { oppen: ['#E8A317', 'mdi:door-open'], olast: ['#E8A317', 'mdi:lock-open-variant-outline'], ej: ['#D0503F', 'mdi:access-point-network-off'] };
@@ -4412,7 +6130,7 @@ if (!window.Aura || window.Aura.v !== VER) {
         font-family:Manrope,system-ui,sans-serif; color:${T.tx}; animation:lkin .3s ease both; }
       @keyframes lkin { from { opacity:0; } } @keyframes lkupp { from { transform:translateY(40px) scale(.97); opacity:0; } }
       #aura-larmkoll * { box-sizing:border-box; } #aura-larmkoll button { font:inherit; color:inherit; border:0; cursor:pointer; -webkit-tap-highlight-color:transparent; }
-      .lk { width:min(420px, 94vw); max-height:88vh; overflow-y:auto; padding:22px; border-radius:32px; background:${T.bg}; box-shadow:0 40px 100px rgba(0,0,0,.35); animation:lkupp .45s cubic-bezier(.22,1,.36,1) both; scrollbar-width:none; }
+      .lk { width:min(420px, 94vw); max-height:88vh; max-height:calc(100dvh - 24px); overflow-y:auto; padding:22px; border-radius:32px; background:${T.bg}; box-shadow:0 40px 100px rgba(0,0,0,.35); animation:lkupp .45s cubic-bezier(.22,1,.36,1) both; scrollbar-width:none; }
       @media (max-width:600px) { #aura-larmkoll { place-items:end center; } .lk { width:100vw; border-radius:32px 32px 0 0; padding-bottom:calc(22px + env(safe-area-inset-bottom, 0px)); } }
       .lk-ik { width:54px; height:54px; border-radius:18px; display:grid; place-items:center; background:color-mix(in srgb, #E8A317 16%, transparent); color:#E8A317; margin-bottom:12px; }
       .lk small { display:block; font-size:11.5px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:${T.dim}; } .lk h2 { margin:4px 0 6px; font-size:22px; font-weight:800; letter-spacing:-.03em; }
@@ -4463,7 +6181,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     const lampor = A.allaLampor(k).filter(id => A.ljus(id).on), tv = A.kvallTv(k);
     if (!lampor.length && !tv.length) return kor();
     document.getElementById('aura-borta')?.remove();
-    const mork = k.tema !== 'ljus', noir = k.tema === 'noir';
+    const mork = !A.arLjus(k.tema), noir = /noir|glas|aurora/.test(k.tema);
     const T = noir ? { bg: '#141210', y2: '#1E1B17', tx: '#F5EFE6', dim: 'rgba(245,239,230,.6)', acc: k.accent || '#D4AF7A' } : mork ? { bg: '#111427', y2: '#1A1E36', tx: '#EEF0FF', dim: 'rgba(238,240,255,.6)', acc: k.accent || '#7568FF' }
       : { bg: '#FBF9F5', y2: '#F2EDE5', tx: '#1E1A15', dim: 'rgba(30,26,21,.58)', acc: k.accent || '#B07D3A' };
     const vad = [lampor.length ? `${lampor.length} ${lampor.length === 1 ? 'lampa är tänd' : 'lampor är tända'}` : '', tv.length ? `${tv.map(id => namn(id)).join(' och ')} är på` : ''].filter(Boolean).join(' och ');
@@ -4474,7 +6192,7 @@ if (!window.Aura || window.Aura.v !== VER) {
       #aura-borta { position:fixed; inset:0; z-index:10000; display:grid; place-items:center; background:rgba(10,8,5,.45); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); font-family:Manrope,system-ui,sans-serif; color:${T.tx}; animation:bfin .3s ease both; }
       @keyframes bfin { from { opacity:0; } } @keyframes bfupp { from { transform:translateY(40px) scale(.97); opacity:0; } }
       #aura-borta * { box-sizing:border-box; } #aura-borta button { font:inherit; color:inherit; border:0; cursor:pointer; -webkit-tap-highlight-color:transparent; }
-      .bf { width:min(400px, 94vw); max-height:88vh; overflow-y:auto; padding:22px; border-radius:32px; background:${T.bg}; box-shadow:0 40px 100px rgba(0,0,0,.35); animation:bfupp .45s cubic-bezier(.22,1,.36,1) both; scrollbar-width:none; }
+      .bf { width:min(400px, 94vw); max-height:88vh; max-height:calc(100dvh - 24px); overflow-y:auto; padding:22px; border-radius:32px; background:${T.bg}; box-shadow:0 40px 100px rgba(0,0,0,.35); animation:bfupp .45s cubic-bezier(.22,1,.36,1) both; scrollbar-width:none; }
       @media (max-width:600px) { #aura-borta { place-items:end center; } .bf { width:100vw; border-radius:32px 32px 0 0; padding-bottom:calc(22px + env(safe-area-inset-bottom, 0px)); } }
       .bf-ik { width:54px; height:54px; border-radius:18px; display:grid; place-items:center; background:color-mix(in srgb, ${T.acc} 16%, transparent); color:${T.acc}; margin-bottom:12px; }
       .bf small { display:block; font-size:11.5px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:${T.dim}; } .bf h2 { margin:4px 0 6px; font-size:22px; font-weight:800; letter-spacing:-.03em; }
@@ -4522,7 +6240,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     if (A.sek % 2 === 0) el.querySelectorAll('img[data-still]').forEach(i => { i.src = i.dataset.still + '&t=' + Date.now(); });
   };
   A.larmHtml = (k, s) => {
-    const a = s.attributes, st = s.state, tm = k.tema || 'ljus', mork = tm !== 'ljus', noir = tm === 'noir';
+    const a = s.attributes, st = s.state, tm = k.tema || 'ljus', mork = !A.arLjus(tm), noir = /noir|glas|aurora/.test(tm);
     const bg = noir ? '#141210' : mork ? '#111427' : '#FBF9F5', tx = noir ? '#F5EFE6' : mork ? '#EEF0FF' : '#1E1A15', y2 = noir ? '#1E1B17' : mork ? '#1A1E36' : '#F2EDE5';
     const fordr = parseFloat(a.delay), slut = fordr > 0 ? Date.parse(s.last_changed) + fordr * 1000 : 0;
     const oppna = Object.keys(a.open_sensors || {}).map(id => namn(id)).join(', ');
@@ -4570,7 +6288,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     if (el.dataset.n === sig) return;
     el.dataset.n = sig; A.vibb(400);
     const typer = [...new Set(pa.map(A.givareTyp))], huvud = typer.includes('brand') ? 'brand' : typer.includes('co') ? 'co' : typer.includes('gas') ? 'gas' : 'vatten', G = GIVARE[huvud];
-    const tm = k.tema || 'ljus', bg = tm === 'noir' ? '#141210' : tm === 'mork' ? '#111427' : '#FBF9F5', y2 = tm === 'noir' ? '#1E1B17' : tm === 'mork' ? '#1A1E36' : '#F2EDE5', tx = tm === 'ljus' ? '#1E1A15' : '#F2F0EC';
+    const tm = k.tema || 'ljus', bg = /noir|glas|aurora/.test(tm) ? '#141210' : tm === 'mork' ? '#111427' : '#FBF9F5', y2 = /noir|glas|aurora/.test(tm) ? '#1E1B17' : tm === 'mork' ? '#1A1E36' : '#F2EDE5', tx = A.arLjus(tm) ? '#1E1A15' : '#F2F0EC';
     const stangd = ventil && ['closed', 'off'].includes(ventilSt);
     el.innerHTML = `<style>
       #aura-givare { position:fixed; inset:0; z-index:9995; display:flex; overflow-y:auto; padding:16px; font-family:Manrope,system-ui,sans-serif; color:${tx};
@@ -4599,14 +6317,14 @@ if (!window.Aura || window.Aura.v !== VER) {
   // Knappsats för larmkoden
   A.kod = (id, tj, rubrik) => {
     document.getElementById('aura-kod')?.remove();
-    const m = document.createElement('div'), tm = (A.k && A.k.tema) || 'ljus', mork = tm !== 'ljus', noir = tm === 'noir';
+    const m = document.createElement('div'), tm = (A.k && A.k.tema) || 'ljus', mork = !A.arLjus(tm), noir = /noir|glas|aurora/.test(tm);
     const bg = noir ? '#141210' : mork ? '#111427' : '#FBF9F5', tx = noir ? '#F5EFE6' : mork ? '#EEF0FF' : '#1E1A15', kn = noir ? '#1E1B17' : mork ? '#1A1E36' : '#F2EDE5';
     const acc = (A.k && A.k.accent) || (noir ? '#D4AF7A' : mork ? '#7568FF' : '#B07D3A');
     m.id = 'aura-kod';
     m.style.cssText = `position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:rgba(10,8,5,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-family:Manrope,system-ui,sans-serif;color:${tx};`;
     const knapp = (txt, v, extra = '') => `<button data-v="${v}" style="height:66px;border-radius:22px;border:0;background:${kn};color:${tx};font:500 26px Manrope,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s;${extra}">${txt}</button>`;
     m.innerHTML = `<style>@keyframes aurakod{from{transform:translateY(30px) scale(.96);opacity:0}}#aura-kod button:active{transform:scale(.9)}</style>
-      <div data-ruta style="width:min(360px,92vw);padding:26px 22px 22px;border-radius:32px;background:${bg};box-shadow:0 40px 100px rgba(0,0,0,.35);text-align:center;animation:aurakod .45s cubic-bezier(.22,1,.36,1) both">
+      <div data-ruta style="box-sizing:border-box;width:min(360px,100%);padding:26px 22px 22px;border-radius:32px;background:${bg};box-shadow:0 40px 100px rgba(0,0,0,.35);text-align:center;animation:aurakod .45s cubic-bezier(.22,1,.36,1) both">
         <div style="font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;opacity:.5">Ange kod</div>
         <div style="font-size:24px;font-weight:800;letter-spacing:-.03em;margin-top:6px">${esc(rubrik)}</div>
         <div data-prickar style="display:flex;justify-content:center;gap:14px;height:16px;margin:20px 0 6px"></div><div data-fel style="height:18px;font-size:13px;color:#D0503F;font-weight:700"></div>
