@@ -1,0 +1,69 @@
+# ═══════════════════════════════════════════════════════════════
+#  Valfritt: egen pop-up med karta för Dreame- och Mova-robotar
+#
+#  Du behöver inte den här filen. Utan den fungerar dammsugarkortet med alla
+#  märken och knappen Karta öppnar robotens karta, om den finns som kamera eller bild.
+#
+#  Kräver via HACS: bubble-card, dreame-vacuum-map-card och card-mod.
+#
+#  1. Byt vacuum.mova_e30_ultra och namnet nedan mot din robot.
+#  2. Öppna dashboarden: ⋮ → Redigera → ⋮ → Raw-konfigurationsredigerare.
+#  3. Klistra in det nedanför sist under "cards:", bredvid "template: aura_app",
+#     med samma indrag som den raden.
+#  4. Skriv popup: '#dammsugare' på roboten under _dammsugare.
+# ═══════════════════════════════════════════════════════════════
+- type: custom:bubble-card
+  card_type: pop-up
+  hash: '#dammsugare'
+  name: Mova E30 Ultra
+  icon: mdi:robot-vacuum
+  button_type: name
+  width_desktop: 900px
+  margin_top_desktop: 8vh
+  margin_top_mobile: 8vh
+  bg_opacity: 0
+  bg_blur: 0
+  styles: >
+    .bubble-pop-up-background {
+      background:
+        radial-gradient(120% 60% at 0% 0%, rgba(255,255,255,0.14) 0%, transparent 55%),
+        linear-gradient(145deg, rgba(44,52,58,0.78) 0%, rgba(22,28,32,0.86) 100%) !important;
+      backdrop-filter: blur(32px) saturate(180%) !important;
+      -webkit-backdrop-filter: blur(32px) saturate(180%) !important;
+      border: 1px solid rgba(255,255,255,0.16) !important;
+      box-shadow: 0 30px 80px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.25) !important;
+    }
+
+    @media (min-width: 769px) {
+      .bubble-pop-up, .bubble-pop-up-background {
+        border-radius: 32px !important;
+      }
+      .bubble-pop-up {
+        height: auto !important;
+        max-height: 84vh !important;
+        bottom: auto !important;
+      }
+    }
+
+    .bubble-backdrop { background: rgba(6,10,12,0.45) !important; backdrop-filter:
+    blur(6px); }
+  cards:
+    - type: custom:dreame-vacuum-map-card
+      entity: vacuum.mova_e30_ultra
+      theme: custom
+      custom_theme:
+        base: dark
+        accentColor: 'linear-gradient(145deg, #6CC0BC 0%, #4FA3A8 100%)'
+        accentColorHover: '#8FD4D0'
+        accentBg: rgba(108, 192, 188, 0.2)
+      grid_options:
+        columns: 12
+        rows: auto
+      card_mod:
+        style: |
+          ha-card {
+            background: rgba(255,255,255,0.04) !important;
+            border: 1px solid rgba(255,255,255,0.10) !important;
+            border-radius: 24px !important;
+            box-shadow: none !important;
+          }
