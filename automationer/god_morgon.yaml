@@ -1,0 +1,65 @@
+# ═══════════════════════════════════════════════════════════════
+#  God morgon – säg "Alexa, god morgon"
+#   • Tänder köket och fönsterlamporna om det är mörkt (plattans ljussensor / solen)
+#   • Startar kaffemaskinen så den hinner bli varm
+#   • Svarar kort: vädret just nu och i dag (paraply om regnrisken är hög) + tre rubriker från SVT
+#
+#  Installera: Inställningar → Automationer → Skapa automation → ⋮ → Redigera i YAML
+#  → klistra in allt nedan → Spara.
+#  Vill du inte att kaffemaskinen startar: ta bort steget "Kaffemaskinen".
+# ═══════════════════════════════════════════════════════════════
+alias: God morgon
+description: '"God morgon" tänder köket om det är mörkt, startar kaffet och berättar väder och nyheter.'
+mode: single
+triggers:
+  - trigger: conversation
+    command:
+      - "god morgon"
+      - "godmorgon"
+      - "god morgon [allihopa|på dig|huset]"
+      - "morgonrapport"
+      - "[vad är det för] morgonnyheter"
+variables:
+  lampor:
+    - light.koksbordslampa1
+    - light.koksbordslampa2
+    - light.fonsterlampor_nere
+actions:
+  - alias: Lampor om det är mörkt
+    if:
+      - condition: template
+        value_template: >
+          {% set lux = states('sensor.samsung_sm_x210_ambient_light') %}
+          {% if is_number(lux) %}{{ lux | float < 20 }}
+          {% else %}{{ state_attr('sun.sun', 'elevation') | float(0) < 3 }}{% endif %}
+    then:
+      - action: light.turn_on
+        target:
+          entity_id: "{{ lampor }}"
+        data:
+          brightness_pct: 70
+        continue_on_error: true
+  - alias: Kaffemaskinen
+    action: switch.turn_on
+    target:
+      entity_id: switch.kaffemaskin_av_pa
+    continue_on_error: true
+  - action: weather.get_forecasts
+    target:
+      entity_id: weather.forecast_hem
+    data:
+      type: daily
+    response_variable: prognos
+    continue_on_error: true
+  - set_conversation_response: >-
+      {% set V = {'clear-night':'klart','cloudy':'mulet','fog':'dimma','hail':'hagel','lightning':'åska',
+        'lightning-rainy':'åska och regn','partlycloudy':'växlande molnighet','pouring':'kraftigt regn','rainy':'regn',
+        'snowy':'snö','snowy-rainy':'snöblandat regn','sunny':'sol','windy':'blåsigt','windy-variant':'blåsigt','exceptional':'ovanligt väder'} %}
+      {% macro grad(t) %}{% set t = t | float(0) | round(0) | int %}{{ 'minus ' ~ (t | abs) if t < 0 else t }} {{ 'grad' if t | abs == 1 else 'grader' }}{% endmacro %}
+      {% set f = (prognos['weather.forecast_hem'].forecast if prognos is defined and prognos else []) %}
+      {% set d = f[0] if f else none %}
+      {% set nyheter = (state_attr('sensor.svt_nyhetsrubriker', 'item') or [])[:3] | map(attribute='title') | map('replace', '”', '') | map('replace', '"', '') | list %}
+      God morgon! Just nu är det {{ grad(state_attr('weather.forecast_hem', 'temperature')) }} och {{ V.get(states('weather.forecast_hem'), 'okänt väder') }}.
+      {% if d %}I dag blir det som varmast {{ grad(d.temperature) }}{% if d.templow is defined and (d.templow | round(0)) != (d.temperature | round(0)) %} och som kallast {{ grad(d.templow) }}{% endif %}{% if (d.precipitation_probability | float(0)) >= 40 %}, och det är {{ d.precipitation_probability | round(0) | int }} procents risk för regn, så ta med paraply{% endif %}.{% endif %}
+      {% if nyheter %}I nyheterna: {{ nyheter | join('. ') }}.{% endif %}
+      Ha en fin dag!

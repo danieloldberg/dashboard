@@ -1,0 +1,46 @@
+# Röst → ICA-listan
+# Säg t.ex. "Alexa, lägg till mjölk", "Alexa, vi behöver ägg och bananer" eller "Alexa, skriv upp kaffe".
+# Varorna hamnar på ICA-listan (todo.ica_att_handla) i stället för HA:s egen Inköpslista.
+# Flera varor delas upp på "och", "samt" och kommatecken.
+#
+# Installera: Inställningar → Automationer → Skapa automation → ⋮ → Redigera i YAML → klistra in allt nedan → Spara.
+# Fungerar med både "Home Assistant" och "Gemini AI" som assistent (meningarna känns igen innan Gemini får frågan).
+
+alias: Röst – lägg till på ICA-listan
+description: Säg "lägg till mjölk" eller "vi behöver ägg och bananer" så hamnar det på ICA-listan.
+triggers:
+  - trigger: conversation
+    command:
+      - "lägg till {vara}"
+      - "lägg {vara} på [ica-]listan"
+      - "lägg {vara} på inköpslistan"
+      - "lägg till {vara} på [ica-]listan"
+      - "lägg till {vara} på inköpslistan"
+      - "skriv upp {vara}"
+      - "vi behöver {vara}"
+      - "vi måste köpa {vara}"
+      - "köp {vara}"
+      - "handla {vara}"
+actions:
+  - variables:
+      varor: >-
+        {% set ns = namespace(l=[]) %}
+        {% for v in (trigger.slots.vara | lower | regex_replace('\s+(och|samt)\s+', ',')).split(',') %}
+          {% set v = v | trim | regex_replace('^(lite|en|ett|några|mer|med)\s+', '') | regex_replace('\s+(på|till) (ica-?listan|listan|inköpslistan)$', '') %}
+          {% if v %}{% set ns.l = ns.l + [v[:1] | upper ~ v[1:]] %}{% endif %}
+        {% endfor %}
+        {{ ns.l }}
+  - condition: template
+    value_template: "{{ varor | count > 0 }}"
+  - repeat:
+      for_each: "{{ varor }}"
+      sequence:
+        - action: todo.add_item
+          target:
+            entity_id: todo.ica_att_handla
+          data:
+            item: "{{ repeat.item }}"
+  - set_conversation_response: >-
+      {% set l = varor | map('lower') | list %}
+      Klart, {{ (l[:-1] | join(', ') ~ ' och ' ~ l[-1]) if l | count > 1 else l[0] }} ligger på ICA-listan.
+mode: queued
