@@ -82,7 +82,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .aura.aura .sidor { margin-top: 10px; }
   .aura.aura .kort { padding: 14px; }
   .aura.aura .lay { grid-gap: 12px; gap: 12px; }
-  .aura.aura .lay > .kort { max-height: calc(100vh - 90px); overflow-y: auto; }
   .aura.aura .kol { gap: 12px; }
   .aura.aura .kol > .hero { min-height: 200px; }
   .aura.aura .mmkort { min-height: 200px; }
@@ -93,25 +92,16 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .aura.aura .ljuslay .rr { flex: none; min-height: 32px; }
   .aura.aura .ljuslay .tiles { flex: none; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: 136px; }
   .aura.aura .ljuslay [data-s="ljusrum"] > .kh { flex-shrink: 0; }
-  .aura.aura .hem { height: calc(100vh - 78px); }
-  .has-banner .aura.aura .hem { height: calc(100vh - 108px); }
-  .aura.aura .hem .kol { min-height: 0; }
-  .aura.aura .hem .kol > .kort { flex: 1 1 0; min-height: 0; overflow-y: auto; }
-  .aura.aura .hem .kol > .hero { flex: 0 0 200px; min-height: 200px; }
-  .aura.aura .ellay { display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 132px 70px; height: calc(100vh - 78px); }
-  .has-banner .aura.aura .ellay { height: calc(100vh - 108px); }
+  .aura.aura .ellay { display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: auto; }
   .aura.aura .ellay > * { grid-area: auto; }
   .aura.aura .ellay .el-vanster { grid-row: span 2; min-width: 0; min-height: 0; }
-  .aura.aura .ellay [data-s="elnu"] { min-height: 0; overflow-y: auto; }
-  .aura.aura .ellay .elbilkort { flex: 0 0 164px; min-height: 0; overflow-y: auto; }
-  .aura.aura .ellay .elgraf { min-height: 0; }
+  .aura.aura .ellay .elbilkort { flex: none; min-height: 164px; }
+  .aura.aura .ellay .elgraf { min-height: 300px; }
   .aura.aura .ellay .staplar-rull { min-height: 0; }
-  .aura.aura .ellay .elapp { overflow-y: auto; }
   .aura.aura .ellay [data-s="elstat"] { grid-column: 1 / -1; }
   .aura.aura .ellay.medsol { height: auto; grid-template-rows: 300px auto; }
-  .aura.aura .syslay > .kort, .aura.aura .sys-vanster { max-height: calc(100vh - 90px); overflow-y: auto; }
   .aura.aura .hhlay { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-template-rows: auto; }
-  .aura.aura .hhlay > * { grid-area: auto; min-height: 220px; max-height: 460px; overflow-y: auto; }
+  .aura.aura .hhlay > * { grid-area: auto; min-height: 220px; }
   .standalone-dialog { max-height: calc(100vh - 32px); padding: 20px; }
 }
 .lite .aura .bg::before, .lite .aura .bg::after { display: none !important; }
@@ -152,4 +142,36 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .aura .enheter .enh { min-height: 150px; }
   .aura .ljuslay .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 168px; grid-template-rows: none; }
   .no-flex-gap .aura .lay > * { margin: 0 8px 16px 0; }
+}
+
+/* Dashboard content grows naturally; the document owns scrolling. */
+.aura.aura { height: auto; min-height: 100vh; overflow: visible; }
+.aura.aura .main { height: auto; }
+.aura.aura .sidor, .aura.aura .sida { position: static; }
+.aura.aura .lay { height: auto; overflow: visible; align-items: start; }
+.aura.aura .kol > .kort { flex: none; }
+.aura.aura .kol > .hero { min-height: 200px; }
+.aura.aura .kort:not(.stor), .aura.aura .rull-y,
+.aura.aura .enheter, .aura.aura .mlista, .aura.aura .portgrid,
+.aura.aura .hand-lista, .aura.aura .kamgrid, .aura.aura .hl-lista,
+.aura.aura .sys-vanster {
+  height: auto; max-height: none; overflow: visible;
+}
+.aura.aura .enheter { grid-auto-rows: minmax(136px, auto); }
+.aura.aura .rumsek { flex: none; }
+.aura.aura .tiles { flex: none; grid-template-rows: none; grid-auto-rows: 168px; }
+.aura.aura .kl-rum, .aura.aura .klimat-rad.manga,
+.aura.aura .hogrow, .aura.aura .mflikar, .aura.aura .hand-filter,
+.aura.aura .dam-val, .aura.aura .hl-butiker, .aura.aura .pl-lagen {
+  flex-wrap: wrap; overflow: visible;
+}
+.aura.aura .karusell { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); overflow: visible; }
+.aura.aura .staplar-rull, .aura.aura .pg-rull, .aura.aura .pd-rull, .aura.aura .tim-rull { overflow: visible; }
+.aura.aura .elgraf { min-height: 300px; }
+.aura.aura .staplar, .aura.aura .axel { min-width: 0; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); grid-gap: 2px; gap: 2px; }
+.aura.aura .pg, .aura.aura .pd { min-width: 0; }
+.aura.aura .pd { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); }
+.aura.aura .mer-knapp { display: none; }
+@media (min-width: 1200px) and (min-height: 580px) {
+  .aura.aura .nav { position: sticky; top: 0; height: 100vh; }
 }

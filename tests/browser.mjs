@@ -47,6 +47,13 @@ try {
       assert.ok(visible?.width > 200 && visible?.height > 30, 'Visible view ' + id);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2);
       assert.equal(overflow, false, `No horizontal overflow: ${id} at ${viewport.width}`);
+      const scrollingCards = await page.locator(`.sida[data-p="${id}"] .kort, .sida[data-p="${id}"] .kort *`).evaluateAll(elements =>
+        elements.filter(el => {
+          const s = getComputedStyle(el);
+          return el.clientHeight && ((/auto|scroll/.test(s.overflowY) && el.scrollHeight > el.clientHeight + 2) ||
+            (/auto|scroll/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 2));
+        }).map(el => el.className));
+      assert.deepEqual(scrollingCards, [], `No internal card scrolling: ${id} at ${viewport.width}`);
     }
     await page.locator('.nav [data-v="ljus"]').click();
     if (viewport.width === 1024) {
@@ -117,7 +124,7 @@ try {
   await context.close();
 
   // URL token authenticates without the form, overrides old credentials, and
-  // remains available for reconnects after being removed from the address bar.
+  // stays in the address bar for reconnects and ordinary reloads.
   const urlContext = await browser.newContext();
   const urlPage = await urlContext.newPage();
   urlPage.on('pageerror', error => errors.push(error.message));
@@ -126,7 +133,10 @@ try {
     JSON.stringify({ url: location.origin, token: 'old-invalid-token' })));
   await urlPage.goto(server.url + '/local/aura/index.html?token=test%2Dtoken&view=tablet#home');
   await urlPage.waitForSelector('.aura');
-  assert.equal(urlPage.url(), server.url + '/local/aura/index.html?view=tablet#home');
+  assert.equal(urlPage.url(), server.url + '/local/aura/index.html?token=test%2Dtoken&view=tablet#home');
+  await urlPage.reload();
+  await urlPage.waitForSelector('.aura');
+  assert.equal(new URL(urlPage.url()).searchParams.get('token'), 'test-token');
   assert.equal(await urlPage.evaluate(() => localStorage.getItem('aura.standalone.connection')), null);
   await urlPage.locator('.nav [data-v="ljus"]').click();
   await urlPage.locator('[data-p="ljus"] [data-dim="light.test"]').click();
@@ -140,7 +150,7 @@ try {
   assert.equal(auth[auth.length - 1].access_token, 'test-token');
   await urlPage.goto(server.url + '/local/aura/index.html?token=invalid');
   await urlPage.waitForFunction(() => document.querySelector('#setup-error').textContent.includes('Token nekades'));
-  assert.equal(new URL(urlPage.url()).searchParams.has('token'), false);
+  assert.equal(new URL(urlPage.url()).searchParams.get('token'), 'invalid');
   await urlPage.goto(server.url + '/local/aura/index.html?token=');
   await urlPage.waitForFunction(() => document.querySelector('#setup-error').textContent.includes('Ange en åtkomsttoken'));
   await urlContext.close();

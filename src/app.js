@@ -318,11 +318,6 @@ async function boot() {
   try {
     const query = new URLSearchParams(location.search);
     const urlToken = query.get('token');
-    if (urlToken !== null) {
-      query.delete('token');
-      const search = query.toString();
-      history.replaceState(history.state, '', location.pathname + (search ? '?' + search : '') + location.hash);
-    }
     const response = await fetch('config.json', { cache: 'no-store' });
     if (response.status === 404) {
       const defaults = await fetch('config.example.json', { cache: 'no-store' });

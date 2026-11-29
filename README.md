@@ -57,9 +57,8 @@ Appen ansluter automatiskt med token från URL:en till sidans HA-adress, eller
 WebSocket-autentisering; alla efterföljande HA-anrop går via den anslutningen.
 URL-token har företräde framför en tidigare ihågkommen anslutning.
 
-Parametern tas bort ur adressfältet direkt efter läsning. Token används under
-den öppna sessionen, inklusive återanslutningar, och lagras inte permanent.
-Efter en omladdning öppnar du länken med token igen eller loggar in via formuläret.
+Tokenparametern ligger kvar i adressfältet. Vid omladdning ansluter appen
+automatiskt igen med samma token. URL-inloggning lägger inte token i localStorage.
 En tom eller nekad token visar anslutningssidan med ett felmeddelande.
 
 ## Ställ in ditt hem
