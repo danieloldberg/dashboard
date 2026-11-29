@@ -117,10 +117,7 @@ try {
   server.disconnect();
   await page.waitForSelector('#connection:visible');
   await page.waitForFunction(() => document.querySelector('#connection').hidden);
-  await page.click('#connection-settings');
-  await page.click('#disconnect');
-  await page.waitForSelector('#setup:visible');
-  assert.equal(await page.evaluate(() => localStorage.getItem('aura.standalone.connection')), null);
+  assert.equal(await page.locator('#connection-settings').count(), 0);
   await context.close();
 
   // URL token authenticates without the form, overrides old credentials, and
@@ -137,6 +134,13 @@ try {
   await urlPage.reload();
   await urlPage.waitForSelector('.aura');
   assert.equal(new URL(urlPage.url()).searchParams.get('token'), 'test-token');
+  for (const [suffix, expected] of [['&lite=0', false], ['&lite=1', true], ['', true]]) {
+    await urlPage.goto(server.url + '/local/aura/index.html?token=test-token' + suffix);
+    await urlPage.waitForSelector('.aura');
+    assert.equal(await urlPage.evaluate(() => document.documentElement.classList.contains('lite')), expected);
+    assert.equal(new URL(urlPage.url()).searchParams.get('token'), 'test-token');
+    assert.equal(await urlPage.locator('#connection-settings').count(), 0);
+  }
   assert.equal(await urlPage.evaluate(() => localStorage.getItem('aura.standalone.connection')), null);
   await urlPage.locator('.nav [data-v="ljus"]').click();
   await urlPage.locator('[data-p="ljus"] [data-dim="light.test"]').click();
@@ -155,7 +159,7 @@ try {
   await urlPage.waitForFunction(() => document.querySelector('#setup-error').textContent.includes('Ange en åtkomsttoken'));
   await urlContext.close();
   assert.deepEqual(errors, []);
-  console.log('Browser checks passed: all views, tablet/mobile, controls, dialogs, themes, form/URL authentication, reconnect and logout.');
+  console.log('Browser checks passed: all views, tablet/mobile, controls, dialogs, themes, form/URL authentication, reconnect and URL lite mode.');
 } finally {
   await browser.close();
   await server.close();

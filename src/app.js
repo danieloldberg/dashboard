@@ -6,7 +6,7 @@ import { icons } from './icons.generated.js';
 
 const $ = id => document.getElementById(id);
 const storageKey = 'aura.standalone.connection';
-let config = {}, client, mountedClient, activeSettings, started = false, demo = false, toastTimer, savedConnection;
+let config = {}, client, mountedClient, activeSettings, started = false, toastTimer, savedConnection;
 const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const read = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
 const write = (key, value) => { try { if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value); return true; } catch (_) { return false; } };
@@ -24,7 +24,6 @@ function notify(message) {
 
 function setLite(value) {
   document.documentElement.classList.toggle('lite', !!value);
-  write('aura.standalone.lite', String(!!value));
 }
 
 function apiUrl(path) {
@@ -95,7 +94,6 @@ function status(state, message) {
   if (state === 'ready') {
     $('setup').hidden = true;
     $('app').hidden = false;
-    $('connection-settings').hidden = false;
     $('connect').disabled = false;
     if (savedConnection && !write(storageKey, JSON.stringify(savedConnection))) {
       notify('Webbläsaren tillåter inte lokal lagring. Anslutningen gäller tills sidan stängs.');
@@ -131,7 +129,6 @@ function connect(event) {
     });
     savedConnection = $('remember').checked ? { url: client.url, token } : null;
     write(storageKey, null);
-    setLite($('lite').checked);
     activeSettings = config.mitt_hem || {};
     $('connect').disabled = true;
     client.connect();
@@ -273,32 +270,13 @@ function entityDialog(id) {
   }
 }
 
-function connectionDialog() {
-  const panel = openDialog('Anslutning', `<p>${demo ? 'Demoläge – inga riktiga enheter styrs.' : esc(client.url)}</p>
-    <label class="check"><input id="settings-lite" type="checkbox" ${document.documentElement.classList.contains('lite') ? 'checked' : ''}> Lättläge</label>
-    <p class="help">Webbläsare: ${esc(navigator.userAgent)}</p>
-    <button id="disconnect">${demo ? 'Avsluta demo' : 'Logga ut / byt anslutning'}</button>`);
-  panel.querySelector('#settings-lite').onchange = event => {
-    setLite(event.target.checked);
-    if (window.Aura) { window.Aura.skalK = null; mount(window.Aura.hass); }
-  };
-  panel.querySelector('#disconnect').onclick = () => {
-    write(storageKey, null);
-    if (client) client.close();
-    location.replace(location.pathname); // Reload clears all engine timers and integration caches.
-  };
-}
-
 function startDemo() {
-  demo = true;
   if (client) { client.close(); client = null; }
   savedConnection = null;
   const data = createDemo(hass => mount(hass));
   activeSettings = data.settings;
-  setLite($('lite').checked);
   $('setup').hidden = true;
   $('app').hidden = false;
-  $('connection-settings').hidden = false;
   $('connection').hidden = false;
   $('connection').textContent = 'Demoläge · inga riktiga enheter styrs';
   document.documentElement.classList.add('has-banner');
@@ -331,12 +309,11 @@ async function boot() {
         !config.mitt_hem || typeof config.mitt_hem !== 'object' || Array.isArray(config.mitt_hem)) {
       throw new Error('config.json behöver ett objekt med inställningarna i "mitt_hem".');
     }
-    const preference = read('aura.standalone.lite');
-    $('lite').checked = preference == null ? config.lite !== false : preference === 'true';
+    const lite = query.get('lite');
+    setLite(lite === '1' ? true : lite === '0' ? false : config.lite !== false);
     if (config.homeAssistantUrl) $('ha-url').value = config.homeAssistantUrl;
     $('connect-form').onsubmit = connect;
     $('demo').onclick = startDemo;
-    $('connection-settings').onclick = connectionDialog;
     if (!window.CSS || !CSS.supports('display', 'grid') || !CSS.supports('--aura-test', '0')) {
       throw new Error('Den här WebView-versionen saknar CSS Grid eller CSS-variabler. Chrome/WebView 57 eller senare behövs.');
     }

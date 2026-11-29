@@ -25,7 +25,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .help { font-size: 12px; opacity: .75; overflow-wrap: break-word; }
 .setup-error { color: #ffab9b; }
 #connection { position: fixed; top: 0; left: 0; right: 0; z-index: 11000; background: #513e16; color: #fff4ce; font: 600 12px/1.5 sans-serif; padding: 6px 48px 6px 12px; }
-#connection-settings { position: fixed; top: 4px; right: 5px; z-index: 11001; width: 34px; height: 34px; border: 1px solid #8c806d; border-radius: 50%; background: #f3ede2; color: #30281d; font: 22px sans-serif; }
 .has-banner #app { padding-top: 30px; }
 #toast { position: fixed; z-index: 12000; left: 12px; right: 12px; bottom: 90px; box-sizing: border-box; max-width: 580px; margin: auto; padding: 16px 20px; border-radius: 14px; background: #252a34; color: #fff; box-shadow: 0 6px 30px rgba(0,0,0,.3); font: 15px/1.5 sans-serif; }
 .standalone-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 11500; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.65); }
@@ -48,7 +47,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .aura .lp-f, #aura-ljus .lp-f { min-height: 40px; }
 .aura .enh { touch-action: pan-y; }
 .aura .kh-t > *, .aura .pill > *, .aura .chip > * { flex-shrink: 0; }
-.aura .topp { padding-right: 28px; }
 
 /* Older engines lack flex-gap. Grid gaps are emitted as grid-gap at build time. */
 .no-flex-gap .aura .navk { margin: 2px; }

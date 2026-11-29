@@ -6,11 +6,10 @@
   <meta name="theme-color" content="#171b24">
   <meta name="referrer" content="no-referrer">
   <title>Aura · Mitt hem</title>
-  <link rel="stylesheet" href="app.css?v=3.19.0-tablet.5">
+  <link rel="stylesheet" href="app.css?v=3.19.0-lite.7">
 </head>
 <body>
   <div id="connection" role="status" aria-live="polite" hidden></div>
-  <button id="connection-settings" type="button" aria-label="Anslutningsinställningar" hidden>⚙</button>
   <section id="setup" class="setup">
     <form id="connect-form" class="setup-card">
       <p class="eyebrow">AURA · FRISTÅENDE</p>
@@ -22,7 +21,6 @@
       <input id="ha-token" type="password" autocomplete="off" spellcheck="false" required>
       <p class="help">Skapa en token i Home Assistant: din profil → Säkerhet → Långlivade åtkomsttoken. Den läggs bara in på denna enhet, aldrig i config.json.</p>
       <label class="check"><input id="remember" type="checkbox"> Kom ihåg anslutningen på den här enheten</label>
-      <label class="check"><input id="lite" type="checkbox" checked> Lättläge för äldre surfplatta</label>
       <p id="setup-error" class="setup-error" role="alert"></p>
       <button id="connect" type="submit">Anslut</button>
       <button id="demo" class="secondary" type="button">Prova med demodata</button>
@@ -32,6 +30,6 @@
   <div id="app"></div>
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <noscript>JavaScript måste vara aktiverat för att använda Aura.</noscript>
-  <script src="app.js?v=3.19.0-pages.6"></script>
+  <script src="app.js?v=3.19.0-lite.7"></script>
 </body>
 </html>

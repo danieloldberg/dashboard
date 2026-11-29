@@ -27,8 +27,8 @@ Appstart, anslutning, inloggning, ikoner och enhetsdialoger är fristående.
    **Ta med `index.html`**; Home Assistant behöver inte servera katalogindex.
 4. Skapa en **långlivad åtkomsttoken** från din profil → Säkerhet i Home Assistant.
    Använd vid behov en annan dator för detta steg. Klistra in token i Aura.
-5. Behåll **Lättläge** på för den äldre surfplattan. Kugghjulet uppe till höger
-   öppnar anslutningsinställningar, lättläge och utloggning.
+5. Lättläge styrs med `&lite=1` i tokenlänken. `&lite=0` ger fulla effekter.
+   Utan parametern används `lite` i `config.json` (standard: på).
 
 Om du skapar HA-katalogen `www` för första gången kan Home Assistant behöva startas om.
 Samma app kan ligga i en annan underkatalog; appfiler och bilder har relativa sökvägar.
@@ -40,7 +40,7 @@ Samma app kan ligga i en annan underkatalog; appfiler och bilder har relativa s�
   igen med nytt tillstånd och återställda prenumerationer.
 - Kommandon under avbrott ger ett felmeddelande och köas inte för senare körning.
 - Token finns i minnet under sessionen. **Kom ihåg anslutningen** lägger den i
-  den aktuella webbläsarens `localStorage`. Utloggning tar bort den.
+  den aktuella webbläsarens `localStorage`. Webbläsarens rensning av webbplatsdata tar bort den.
 - Lägg aldrig token i `config.json`: filer under `/local/` är offentligt läsbara.
 - Om appen ligger på en annan server anges `homeAssistantUrl` i konfigurationen.
   HTTPS-sidor måste ansluta till HTTPS/WSS. Bilder och externa integrationer kan
@@ -121,7 +121,7 @@ Originalets personliga exempel ligger i `legacy/dashboard/`; välj dina egna ent
 
 **Teknisk målnivå: Chrome/Android WebView 57 eller senare**, med JavaScript,
 WebSocket, CSS Grid, CSS-variabler och Pointer Events. Android-versionen ensam
-avgör inte WebView-versionen. Den visas under kugghjulet.
+avgör inte WebView-versionen.
 
 - JavaScript byggs till **ES5**, inklusive asynkrona funktioner.
 - Nödvändiga kompletteringar för nyare standardfunktioner följer med.

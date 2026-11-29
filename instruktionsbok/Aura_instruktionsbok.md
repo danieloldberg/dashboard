@@ -120,8 +120,8 @@ Detta är ett utdrag som läggs under `mitt_hem`, inte en komplett `config.json`
 | Värden finns men rum saknas | Ange `_rum` manuellt eller använd ett konto som kan läsa registren |
 | En funktion saknas | Kontrollera entitets-ID och att backendintegrationen finns i HA |
 | Energi eller Väder saknas | Importera gamla `mitt_hem`; kontrollera `_elpris` respektive `_vader`. Standardexemplet saknar dessa kopplingar |
-| Okänd gammal WebView | Kugghjulet visar webbläsarens user agent. Målnivån är 57+ |
-| Kort utanför skärmen/seg rendering | Aktivera Lättläge; på liten skärm kan innehållet rullas |
+| Okänd gammal WebView | Kontrollera versionen i webbläsarens inställningar. Målnivån är 57+ |
+| Seg rendering | Lägg till `&lite=1` i tokenlänken. `&lite=0` stänger av lättläget; annars används `lite` i `config.json` |
 | Fel eller saknade entiteter | **System → Utseende → Diagnos** listar konfigurerade ID:n som inte finns |
 | Gammal Bubble-popup fungerar inte | Ta bort dess `popup`-inställning; använd Auras enhetskontroller |
 
