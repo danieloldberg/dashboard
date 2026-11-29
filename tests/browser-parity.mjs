@@ -99,6 +99,11 @@ try {
         await page.evaluate(() => { window.open = (...args) => { window.openedLink = args; }; });
         await page.locator('[data-a="lank"][data-v="/config/integrations/dashboard"]').click();
         assert.equal(await page.evaluate(() => window.openedLink[0]), server.url + '/config/integrations/dashboard');
+        fixture.settings._sidor = ['energi', 'ljus'];
+        await page.reload();
+        await page.waitForSelector('.aura[data-sida="energi"]');
+        assert.deepEqual(await page.locator('.nav [data-a="sida"]').evaluateAll(items => items.map(item => item.dataset.v)), ['energi', 'ljus']);
+        assert.equal(await page.locator('.sida[data-p="system"], .sida[data-p="media"], .sida[data-p="sakerhet"]').count(), 0);
       }
       console.log(`Parity browser checks passed (${fixture.name}): ${nav.length} pages, Energy, original styling and configured cards.`);
     } finally {

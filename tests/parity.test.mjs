@@ -88,6 +88,23 @@ test('original and standalone match all ten pages, 49 card renderers and device 
   await assertParity(fullFixture());
 });
 
+test('explicit pages control selection, order and navigation without requiring Home', () => {
+  const fixture = fullFixture();
+  fixture.settings._sidor = ['energi', 'ljus', 'energi', 'unknown'];
+  const { engine } = loadEngine(current, fixture, true);
+  assert.deepEqual(plain(engine.sidor(engine.k).map(s => s[0])), ['energi', 'ljus']);
+  const html = engine.skal(engine.k);
+  assert.doesNotMatch(html, /data-p="(?:hem|media|sakerhet|system)"/);
+  engine.sida = 'energi';
+  engine.byt('system');
+  assert.equal(engine.sida, 'energi');
+  engine.byt('ljus');
+  assert.equal(engine.sida, 'ljus');
+  assert.equal(engine.dir, 'fram');
+  engine.k.sidor = [];
+  assert.deepEqual(plain(engine.sidor(engine.k).map(s => s[0])), ['hem']);
+});
+
 if (process.env.AURA_PARITY_CONFIG) {
   test('the actual imported home retains original navigation, settings, card content and controls', async () => {
     const config = JSON.parse(await readFile(process.env.AURA_PARITY_CONFIG, 'utf8'));

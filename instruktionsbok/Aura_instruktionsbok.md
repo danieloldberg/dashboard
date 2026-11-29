@@ -17,6 +17,22 @@ inte i versionshanteringen och ändras inte när appen byggs.
 
 ## Vanliga inställningar
 
+### Välj sidor och ordning
+
+Ange `_sidor` under `mitt_hem` i `config.json`:
+
+```json
+"_sidor": ["hem", "ljus", "portar", "varme", "energi", "vader", "hushall"]
+```
+
+Listan styr navigationens ordning och vilka sidor som byggs. Exemplet utelämnar
+Media, Säkerhet och System. Alla tillåtna ID:n är `hem`, `ljus`, `portar`,
+`varme`, `media`, `energi`, `sakerhet`, `vader`, `hushall`, `system`.
+Valda sidor visas även om deras enheter ännu inte har konfigurerats.
+Utan `_sidor` gäller originalets automatiska sidval.
+Dubbletter och okända ID:n ignoreras; om inga giltiga sidor återstår visas Hem.
+Listan påverkar sidorna, inte enhetskort på exempelvis Hem.
+
 | Nyckel under `mitt_hem` | Innehåll |
 |---|---|
 | `_hem_namn`, `_plats` | Hemmets namn och ort |

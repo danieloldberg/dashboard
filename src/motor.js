@@ -152,6 +152,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     // Temat kan bytas per enhet under Hushåll – valet sparas i den här enheten
     const tema = ['ljus', 'mork', 'noir', 'glas', 'linne', 'aurora'].includes(A.temaVal) ? A.temaVal : t0.startsWith('a') ? 'aurora' : t0.startsWith('li') ? 'linne' : t0.startsWith('g') ? 'glas' : t0.startsWith('n') ? 'noir' : t0.startsWith('m') ? 'mork' : 'ljus';
     return {
+      ...(Array.isArray(v._sidor) ? { sidor: v._sidor } : {}),
       tema, namn: v._hem_namn || 'Hemma', plats: v._plats || '', accent: v._accent || '', bild: A.bildUrl(v._bakgrundsbild),
       rum, scener, effekter, effektVal: v._ljuseffekt || '', effektScript: v._ljuseffekt_script || '',
       slack: v._slack_allt || '', slackMin: +v._slack_minuter || 5,
@@ -268,10 +269,14 @@ if (!window.Aura || window.Aura.v !== VER) {
   A.hlButik = (x) => x.butik || (x.kedja === 'ica' && A.erbj.d && A.erbj.d.butik) || ((A.erbjKallor(A.k).find(q => q.kedja === x.kedja) || {}).butik) || (KEDJOR[x.kedja] || [''])[0] || '';
   A.kedjaAv = kedjaAv; A.KEDJOR = KEDJOR;
   A.hlKedja = (x, stor) => { const c = KEDJOR[x.kedja]; return c ? `<span class="hl-kedja ${stor ? 'stor' : ''}" style="--kb:${c[1]};--kt:${c[2]}">${c[0]}</span>` : `<span class="hl-kedja tom">${ik('mdi:storefront-outline', 13)}</span>`; };
-  A.sidor = (k) => A.SIDOR.filter(([id]) => (id !== 'portar' || k.portar.length) && (id !== 'varme' || k.varme.length) &&
+  A.sidor = (k) => {
+    const valda = k.sidor && k.sidor.filter((id, i, ids) => ids.indexOf(id) === i).map(id => A.SIDOR.find(s => s[0] === id)).filter(Boolean);
+    const sidor = valda ? (valda.length ? valda : [A.SIDOR[0]]) : A.SIDOR.filter(([id]) => (id !== 'portar' || k.portar.length) && (id !== 'varme' || k.varme.length) &&
     (id !== 'energi' || k.el || A.harSolBatt(k) || k.elbil) && (id !== 'sakerhet' || k.larm || k.kameror.length || k.dorrar.length) && (id !== 'vader' || k.vader))
+    ;
     // Bara garage → sidan heter Garage
-    .map(x => x[0] === 'portar' && k.portar.every(p => p.typ === 'garage') ? ['portar', 'Garage', 'mdi:garage-variant', 'Garage'] : x);
+    return sidor.map(x => x[0] === 'portar' && k.portar.length && k.portar.every(p => p.typ === 'garage') ? ['portar', 'Garage', 'mdi:garage-variant', 'Garage'] : x);
+  };
 
   // ═════════════ Produktbilder (ritade, tänds och rör sig) ═════════════
   const DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -5556,7 +5561,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     if (!rot || !A.k) return;
     A.valkomstKoll(A.k);
     const k = A.k, sidor = A.sidor(k).map(x => x[0]);
-    if (!sidor.includes(A.sida)) A.sida = 'hem';
+    if (!sidor.includes(A.sida)) A.sida = sidor[0];
     if (A.rum !== 'oversikt' && !k.rum[+A.rum]) A.rum = 'oversikt';
     if (rot.dataset.sida !== A.sida) { rot.dataset.dir = A.dir || 'fram'; rot.dataset.sida = A.sida; rot.classList.add('intro'); clearTimeout(A._intro); A._intro = setTimeout(() => rot.classList.remove('intro'), 1700); }
     // Mätningar av sidan (höjd, markeringar, textrullning) bara när något faktiskt ändrats – de tvingar webbläsaren att räkna om layouten
@@ -5792,7 +5797,8 @@ if (!window.Aura || window.Aura.v !== VER) {
   }, 1000);
 
   // ═════════════ Tryck och gester ═════════════
-  A.byt = (sida) => { if (A.sida !== sida) { const ord = A.SIDOR.map(x => x[0]); A.dir = ord.indexOf(sida) < ord.indexOf(A.sida) ? 'bak' : 'fram'; A.sida = sida; minne('sida', sida); try { window.scrollTo(0, 0); } catch (e) {} } A.vibb(6); A.patchaAlla(); };
+  A.byt = (sida) => { const ord = A.sidor(A.k).map(x => x[0]); if (!ord.includes(sida)) return;
+    if (A.sida !== sida) { A.dir = ord.indexOf(sida) < ord.indexOf(A.sida) ? 'bak' : 'fram'; A.sida = sida; minne('sida', sida); try { window.scrollTo(0, 0); } catch (e) {} } A.vibb(6); A.patchaAlla(); };
   A.lasa = (input) => { A.las = { nod: input.closest('[data-s]'), till: Infinity };
     const slapp = () => { if (A.las) A.las.till = Date.now() + 1500; window.removeEventListener('pointerup', slapp, true); };
     window.addEventListener('pointerup', slapp, true); };
