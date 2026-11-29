@@ -49,6 +49,14 @@ try {
       assert.equal(overflow, false, `No horizontal overflow: ${id} at ${viewport.width}`);
     }
     await page.locator('.nav [data-v="ljus"]').click();
+    if (viewport.width === 1024) {
+      const overlaps = await page.locator('[data-s="ljusrum"] .rumsek').evaluateAll(rooms =>
+        rooms.slice(1).filter((room, i) =>
+          rooms[i].querySelector('.tiles').getBoundingClientRect().bottom >
+          room.querySelector('.rr').getBoundingClientRect().top
+        ).map(room => room.querySelector('h2').textContent));
+      assert.deepEqual(overlaps, [], 'Lamp cards must not cover the next room heading');
+    }
     const lamp = page.locator('[data-p="ljus"] [data-dim="light.vardagsrum"]');
     await lamp.click();
     await page.waitForFunction(() => window.Aura.hass.states['light.vardagsrum'].state === 'off');

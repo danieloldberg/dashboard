@@ -87,7 +87,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .aura.aura .kol > .hero { min-height: 200px; }
   .aura.aura .mmkort { min-height: 200px; }
   .aura.aura .enheter .enh { min-height: 112px; }
-  .aura.aura .ljuslay .tiles { grid-auto-rows: 136px; }
+  .aura.aura .ljuslay { display: grid; grid-template-columns: 260px minmax(0, 1fr); }
+  .aura.aura .ljuslay .scen > div { min-width: 0; white-space: normal; overflow-wrap: break-word; }
+  .aura.aura .ljuslay .rumsek { flex: none; min-height: 0; margin-bottom: 20px; }
+  .aura.aura .ljuslay .rr { flex: none; min-height: 32px; }
+  .aura.aura .ljuslay .tiles { flex: none; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: 136px; }
+  .aura.aura .ljuslay [data-s="ljusrum"] > .kh { flex-shrink: 0; }
   .aura.aura .hem { height: calc(100vh - 78px); }
   .has-banner .aura.aura .hem { height: calc(100vh - 108px); }
   .aura.aura .hem .kol { min-height: 0; }
