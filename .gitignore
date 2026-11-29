@@ -2,3 +2,4 @@ node_modules/
 test-results/
 www/aura/config.json
 .DS_Store
+.playwright-mcp/
