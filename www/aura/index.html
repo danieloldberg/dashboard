@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171b24">
+  <meta name="referrer" content="no-referrer">
+  <title>Aura · Mitt hem</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div id="connection" role="status" aria-live="polite" hidden></div>
+  <button id="connection-settings" type="button" aria-label="Anslutningsinställningar" hidden>⚙</button>
+  <section id="setup" class="setup">
+    <form id="connect-form" class="setup-card">
+      <p class="eyebrow">AURA · FRISTÅENDE</p>
+      <h1>Ditt hem, direkt.</h1>
+      <p>Anslut till Home Assistant. Ingen instrumentpanel eller HACS behövs.</p>
+      <label for="ha-url">Home Assistant-adress</label>
+      <input id="ha-url" type="url" placeholder="http://homeassistant.local:8123" required>
+      <label for="ha-token">Långlivad åtkomsttoken</label>
+      <input id="ha-token" type="password" autocomplete="off" spellcheck="false" required>
+      <p class="help">Skapa en token i Home Assistant: din profil → Säkerhet → Långlivade åtkomsttoken. Den läggs bara in på denna enhet, aldrig i config.json.</p>
+      <label class="check"><input id="remember" type="checkbox"> Kom ihåg anslutningen på den här enheten</label>
+      <label class="check"><input id="lite" type="checkbox" checked> Lättläge för äldre surfplatta</label>
+      <p id="setup-error" class="setup-error" role="alert"></p>
+      <button id="connect" type="submit">Anslut</button>
+      <button id="demo" class="secondary" type="button">Prova med demodata</button>
+      <p class="help">Appen är anpassad för Chrome/WebView 57 och senare. Exakt stöd på din surfplatta behöver verifieras.</p>
+    </form>
+  </section>
+  <div id="app"></div>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+  <noscript>JavaScript måste vara aktiverat för att använda Aura.</noscript>
+  <script src="app.js"></script>
+</body>
+</html>

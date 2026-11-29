@@ -1,0 +1,101 @@
+/* Static shell and old-WebView fallbacks. The engine supplies the card themes. */
+html, body { margin: 0; min-height: 100%; background: #f5f2ec; font-family: Manrope, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #4a80cf; outline-offset: 3px; }
+.setup { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; color: #eeeef2; background: #171b24; }
+.setup-card { box-sizing: border-box; width: 100%; max-width: 470px; padding: 32px; border: 1px solid #3c414c; background: #222733; border-radius: 24px; }
+.setup-card h1 { font-size: 32px; margin: 8px 0 12px; }
+.setup-card p { line-height: 1.55; }
+.setup-card .eyebrow { font-size: 11px; letter-spacing: .2em; color: #d8ba8a; }
+.setup-card label { display: block; margin: 16px 0 6px; font-size: 14px; }
+.setup-card input[type="url"], .setup-card input[type="password"] { box-sizing: border-box; width: 100%; border: 1px solid #626a7c; border-radius: 10px; padding: 12px; color: #fff; background: #151923; }
+.check { display: flex !important; align-items: center; line-height: 1.5; }
+.check input { margin: 0 10px 0 0; width: 20px; height: 20px; flex-shrink: 0; }
+.setup-card button { box-sizing: border-box; width: 100%; border: 0; border-radius: 12px; padding: 14px; margin-top: 12px; color: #16191e; font-weight: 700; background: #d8ba8a; }
+.setup-card button.secondary { color: #eeeef2; background: #383e4b; }
+.setup-card button:disabled { opacity: .5; }
+.help { font-size: 12px; opacity: .75; overflow-wrap: break-word; }
+.setup-error { color: #ffab9b; }
+#connection { position: fixed; top: 0; left: 0; right: 0; z-index: 11000; background: #513e16; color: #fff4ce; font: 600 12px/1.5 sans-serif; padding: 6px 48px 6px 12px; }
+#connection-settings { position: fixed; top: 4px; right: 5px; z-index: 11001; width: 34px; height: 34px; border: 1px solid #8c806d; border-radius: 50%; background: #f3ede2; color: #30281d; font: 22px sans-serif; }
+.has-banner #app { padding-top: 30px; }
+#toast { position: fixed; z-index: 12000; left: 12px; right: 12px; bottom: 90px; box-sizing: border-box; max-width: 580px; margin: auto; padding: 16px 20px; border-radius: 14px; background: #252a34; color: #fff; box-shadow: 0 6px 30px rgba(0,0,0,.3); font: 15px/1.5 sans-serif; }
+.standalone-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 11500; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.65); }
+.standalone-dialog { position: relative; box-sizing: border-box; padding: 28px; width: 100%; max-width: 520px; max-height: 90vh; overflow: auto; border-radius: 22px; color: #242127; background: #faf7f2; font: 15px/1.5 sans-serif; }
+.standalone-dialog h2 { padding-right: 30px; margin: 0 0 12px; }
+.standalone-dialog button { background: #e6ded1; color: #27231b; border: 0; border-radius: 10px; padding: 12px; margin: 4px; }
+.standalone-dialog .dialog-close { position: absolute; right: 10px; top: 10px; }
+.standalone-dialog label { display: block; margin: 10px 0; }
+.standalone-dialog input, .standalone-dialog select { max-width: 100%; box-sizing: border-box; padding: 8px; }
+.entity-id, .standalone-dialog dd { overflow-wrap: break-word; word-wrap: break-word; }
+.standalone-dialog dt { font-weight: bold; margin-top: 8px; }
+.standalone-dialog dd { margin-left: 0; }
+.entity-camera { width: 100%; border-radius: 12px; margin-top: 14px; }
+.entity-controls { margin-bottom: 16px; }
+
+/* Base resets deliberately use low specificity in the generated motor CSS. */
+.aura-icon { vertical-align: middle; }
+.aura .nav { background-color: var(--yta); }
+.aura .kl-temp { color: var(--text); }
+.aura .lp-f, #aura-ljus .lp-f { min-height: 40px; }
+.aura .enh { touch-action: pan-y; }
+.aura .kh-t > *, .aura .pill > *, .aura .chip > * { flex-shrink: 0; }
+.aura .topp { padding-right: 28px; }
+
+/* Older engines lack flex-gap. Grid gaps are emitted as grid-gap at build time. */
+.no-flex-gap .aura .navk { margin: 2px; }
+.no-flex-gap .aura .kol > * + * { margin-top: var(--gap); }
+.no-flex-gap .aura .kh-t > * + *,
+.no-flex-gap .aura .knapp > * + *,
+.no-flex-gap .aura .pill > * + *,
+.no-flex-gap .aura .chip > * + *,
+.no-flex-gap .aura .tom > * + * { margin-left: 8px; }
+.no-flex-gap .aura .main > * + * { margin-top: 14px; }
+.no-flex-gap .aura .flikar > * + *, .no-flex-gap .aura .seg > * + * { margin-left: 4px; }
+
+/* A tablet can opt out of GPU-heavy effects regardless of its version. */
+.lite *, .lite *::before, .lite *::after {
+  animation: none !important; transition: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+.lite .aura .bg::before, .lite .aura .bg::after { display: none !important; }
+.lite .aura .kort { box-shadow: none !important; }
+.lite .aura.glas .kort { background: #211e1a !important; }
+.lite .aura.aurora .kort { background: #101b22 !important; }
+.lite .aura .nav { background: var(--yta) !important; }
+.lite .aura .glid { display: none !important; }
+.lite .aura .forslag { background: var(--acc) !important; color: var(--acc-ink); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+@media (max-width: 999px), (max-height: 579px) {
+  .aura .nav { overflow-x: auto; justify-content: flex-start; }
+  .aura .navk { flex: 0 0 44px; }
+  .setup { padding: 12px; }
+  .setup-card { padding: 24px; }
+}
+
+/* 1024×600 wall tablets need scrolling rather than clipped controls. */
+@media (min-width: 1000px) and (max-width: 1199px), (min-width: 1000px) and (max-height: 700px) {
+  .aura.aura { display: block; height: auto; min-height: 100vh; overflow: visible; }
+  .aura .nav { position: fixed; top: 0; left: 0; bottom: 0; width: 76px; height: auto; padding: 8px 0 16px; overflow-y: auto; justify-content: flex-start; }
+  .has-banner .aura .nav { top: 30px; }
+  .aura .nav .navk { height: 48px; flex-shrink: 0; }
+  .aura .nav-logo { display: none; }
+  .aura .nav .gnk { position: static; transform: none; margin-top: 12px; flex-shrink: 0; }
+  .aura .main { display: block; height: auto; margin-left: 76px; padding: 12px; }
+  .aura .sidor { position: static; margin-top: 16px; }
+  .aura .sida { position: static; }
+  .aura .lay { display: flex; flex-wrap: wrap; align-items: stretch; height: auto; }
+  .aura .lay > * { flex: 1 1 300px; min-width: 0; max-width: 100%; }
+  .aura .lay > .kol { flex-basis: 260px; }
+  .aura .kol > .kort { flex: none; }
+  .aura .kol > .hero { min-height: 220px; }
+  .aura .mmkort { min-height: 250px; }
+  .aura .enheter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .aura .enheter .enh { min-height: 150px; }
+  .aura .ljuslay .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 168px; grid-template-rows: none; }
+  .no-flex-gap .aura .lay > * { margin: 0 8px 16px 0; }
+}

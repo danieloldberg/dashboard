@@ -1,8 +1,9 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   AURA 2 · motorn bakom dashboarden
-   Du behöver inte ändra något här – alla inställningar görs i "mitt_hem".
+   Aura · återanvänd gränssnittsmotor, frikopplad från Lovelace.
+   Inställningar läses från config.json av den fristående appen.
    ═══════════════════════════════════════════════════════════════════════════ */
-const VER = "3.19.0";
+export function initEngine(hass) {
+const VER = "3.19.0-standalone.1";
 if (!window.Aura || window.Aura.v !== VER) {
   const gammal = window.Aura;
   if (gammal && gammal.timer) clearInterval(gammal.timer);
@@ -16,18 +17,12 @@ if (!window.Aura || window.Aura.v !== VER) {
   A.bussP = (() => { try { const x = JSON.parse(minne('buss') || 'null'); return x && x.t > Date.now() - 10 * 6e4 ? x : null; } catch (e) { return null; } })();
   try { A.kalla = JSON.parse(minne('kalla') || '{}') || {}; } catch (e) { A.kalla = {}; }
 
-  if (!document.getElementById('aura-font')) {
-    const l = document.createElement('link');
-    l.id = 'aura-font'; l.rel = 'stylesheet';
-    l.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@300..800&display=swap';
-    document.head.appendChild(l);
-  }
-
   // ───────────── Hjälpfunktioner ─────────────
   const S = (id) => id && A.hass && A.hass.states[id];
+  A.apiUrl = (path) => window.AuraApiUrl(path);
   const esc = A.esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const tal = (id) => { const s = S(id); const v = s ? parseFloat(s.state) : NaN; return isNaN(v) ? null : v; };
-  const ik = (i, px = 20) => `<ha-icon icon="${esc(i)}" style="--mdc-icon-size:${px}px;width:${px}px;height:${px}px;display:inline-flex;flex:none"></ha-icon>`;
+  const ik = (i, px = 20) => window.AuraIcon(i, px);
   const namn = (id) => { const s = S(id); return s ? (s.attributes.friendly_name || id) : id; };
   const lista = (x) => Array.isArray(x) ? x.filter(Boolean) : x ? [x] : [];
   const kr = (v, d = 2) => v == null || isNaN(v) ? '–' : Number(v).toLocaleString('sv-SE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -121,7 +116,7 @@ if (!window.Aura || window.Aura.v !== VER) {
   // '04:30', '4.30' eller 4 → minuter efter midnatt (YAML kan göra 04:30 till talet 270)
   const klockMin = (v, std) => { if (v == null || v === '') return std; if (typeof v === 'number') return v > 24 ? v : v * 60; const m = String(v).match(/(\d{1,2})(?:[:.](\d{2}))?/); return m ? +m[1] * 60 + +(m[2] || 0) : std; };
   // "vardagsrum.jpg" → /local/aura/bilder/vardagsrum.jpg. Hela sökvägar (/local/…, https://…) lämnas orörda
-  A.bildUrl = (x) => !x ? '' : /^(\/|https?:|data:)/.test(String(x)) ? String(x) : '/local/aura/bilder/' + String(x).replace(/^\.?\//, '');
+  A.bildUrl = (x) => !x ? '' : /^(\/|https?:|data:)/.test(String(x)) ? A.apiUrl(String(x)) : 'bilder/' + String(x).replace(/^\.?\//, '');
   const arBild = (x) => /\.(png|jpe?g|webp|gif|svg)(\?.*)?$/i.test(String(x || '')) || /^(\/|https?:)/.test(String(x || ''));
   A.konf = (v) => {
     A._v = v;
@@ -2201,7 +2196,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     if (!p) return '';
     if (p.startsWith('/')) return p;
     try { const u = new URL(p); if (u.origin === location.origin || (u.protocol === 'https:' && !PRIVAT.test(u.hostname))) return p; } catch (e) {}
-    return a.access_token ? `/api/media_player_proxy/${id}?token=${a.access_token}&cache=${encodeURIComponent(p.slice(-48))}` : p;
+    return a.access_token ? A.apiUrl(`/api/media_player_proxy/${id}?token=${a.access_token}&cache=${encodeURIComponent(p.slice(-48))}`) : A.apiUrl(p);
   };
   A.spelaUri = async (el, enqueue = 'replace') => {
     const k = A.k, id = A.valdSpelare(k), d = el.dataset;
@@ -2634,7 +2629,7 @@ if (!window.Aura || window.Aura.v !== VER) {
         ${A.gnHa(k) ? '' : '<p class="gnp-not">Den här skärmen räknar ner – låt den vara på tills det släcks.</p>'}</div>`;
     };
     const rita0 = rita, forsta = { v: true };
-    const ritaOm = () => { rita0(); const c = m.querySelector('.gnp-tid'); if (c) A.glidEl(c, c.querySelector(':scope > button.pa'), 'gnp-tid');
+    const ritaOm = () => { rita0(); const c = m.querySelector('.gnp-tid'); if (c) A.glidEl(c, Array.from(c.children).find(child => child.matches('button.pa')), 'gnp-tid');
       if (!forsta.v) m.querySelectorAll('.gnh-mane, .gnp').forEach(x => x.style.animation = 'none'); forsta.v = false; v._nyss = ''; };
     const stang = () => { clearInterval(m._t); m.style.transition = 'opacity .2s'; m.style.opacity = '0'; setTimeout(() => m.remove(), 200); };
     m.addEventListener('click', (e) => {
@@ -3006,7 +3001,7 @@ if (!window.Aura || window.Aura.v !== VER) {
       res(Object.values(fack).sort((p, q) => q.n - p.n).slice(0, 5).map(f => [Math.round(f.h / f.n), Math.round(Math.max(65, Math.min(100, f.s / f.n * 100)))]));
     } catch (e) { res([]); } };
     img.onerror = () => res([]);
-    img.src = `/api/media_player_proxy/${id}?token=${a.access_token}&cache=${encodeURIComponent(String(a.entity_picture).slice(-40))}`;
+    img.src = A.apiUrl(`/api/media_player_proxy/${id}?token=${a.access_token}&cache=${encodeURIComponent(String(a.entity_picture).slice(-40))}`);
   });
   A.partyStarta = async (k, spara) => {
     const spelare = A.valdSpelare(k), farger = await A.partyPalett(spelare), takt = (PARTYTAKT.find(t => t[0] === A.partyTakt) || PARTYTAKT[1])[2];
@@ -3073,7 +3068,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     if (window.qrcode || A.qrLaddar) return;
     A.qrLaddar = true;
     const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
+    s.src = 'qrcode.js';
     s.onload = () => A.patchaAlla();
     document.head.appendChild(s);
   };
@@ -3898,7 +3893,7 @@ if (!window.Aura || window.Aura.v !== VER) {
   // ═════════════ Händelser: senaste dygnet från HA:s logbok + Frigate ═════════════
   A.hand = { t: 0, rader: [], frigate: [], laddar: false, filter: minne('handfilter') || 'alla' };
   const FRIGATE_ETIKETT = { person: 'Person', car: 'Bil', dog: 'Hund', cat: 'Katt', bicycle: 'Cykel', motorcycle: 'Motorcykel', bird: 'Fågel', package: 'Paket', truck: 'Lastbil', bus: 'Buss', horse: 'Häst', face: 'Ansikte', license_plate: 'Registreringsskylt' };
-  A.frigateUrl = (k, id, fil) => `/api/frigate/${k.frigate && k.frigate !== 'frigate' ? k.frigate + '/' : ''}notifications/${id}/${fil}`;
+  A.frigateUrl = (k, id, fil) => A.apiUrl(`/api/frigate/${k.frigate && k.frigate !== 'frigate' ? k.frigate + '/' : ''}notifications/${id}/${fil}`);
   A.handIds = (k) => [k.larm, ...k.dorrar, ...k.fonster, ...k.las, ...k.rorelse, ...k.larmgivare].filter(id => id && S(id));
   A.hamtaHand = async (k) => {
     const ids = A.handIds(k), senast = Math.max(0, ...ids.map(id => Date.parse(S(id).last_changed) || 0));
@@ -4350,7 +4345,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     const l = k.kameror.filter(S);
     if (!l.length) return kh('mdi:cctv', 'Kameror') + tom('Inga kameror', 'mdi:cctv-off');
     const info = (id) => { const s = S(id), a = s.attributes, on = !ej(s) && s.state !== 'off', tok = a.access_token, kn = a.camera_name || id.replace('camera.', '');
-      const pers = S(`binary_sensor.${kn}_person_occupancy`); return { s, on, src: tok ? `/api/camera_proxy/${id}?token=${tok}` : a.entity_picture, kn, person: pers && pers.state === 'on', namn: a.friendly_name || id }; };
+      const pers = S(`binary_sensor.${kn}_person_occupancy`); return { s, on, src: tok ? A.apiUrl(`/api/camera_proxy/${id}?token=${tok}`) : A.apiUrl(a.entity_picture), kn, person: pers && pers.state === 'on', namn: a.friendly_name || id }; };
     const huvud = l.includes(A.kamVald) ? A.kamVald : (l.find(id => info(id).person) || l.find(id => info(id).on) || l[0]), h = info(huvud);
     const senast = (A.hand.frigate || []).filter(e => e.camera === h.kn).sort((x, y) => y.start_time - x.start_time)[0];
     const LAB = { person: 'Person', car: 'Bil', dog: 'Hund', cat: 'Katt', bicycle: 'Cykel' };
@@ -5319,7 +5314,7 @@ if (!window.Aura || window.Aura.v !== VER) {
   // Streckkod: telefonens egen läsare om den finns (Chrome på Android), annars ett bibliotek (t.ex. iPhone)
   A.streckLasare = async () => { const F = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
     if ('BarcodeDetector' in window) { try { const f = await window.BarcodeDetector.getSupportedFormats(); if (f.includes('ean_13')) return new window.BarcodeDetector({ formats: F }); } catch (e) {} }
-    const m = await import('https://cdn.jsdelivr.net/npm/barcode-detector@3.1.0/ponyfill/+esm'); return new m.BarcodeDetector({ formats: F }); };
+    throw new Error('Webbläsaren saknar streckkodsläsare. Sök efter varan eller skriv in streckkoden.'); };
   // Fönstret för att lägga till: sök med förpackningsbilder, vanliga varor och skanning
   A.handlaPop = (k) => {
     document.getElementById('aura-handla')?.remove();
@@ -5486,8 +5481,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     const sidor = A.sidor(k);
     const s = (n, cls = 'kort', arg = '') => `<div class="${cls}" data-s="${n}" data-arg="${esc(arg)}"></div>`;
     const sida = (id, inner) => sidor.some(x => x[0] === id) ? `<section class="sida" data-p="${id}">${inner()}</section>` : '';
-    const LANKAR = [['Inställningar', 'mdi:cog-outline', '/config/dashboard', 'var(--text)'], ['Integrationer', 'mdi:puzzle-outline', '/config/integrations/dashboard', 'var(--info)'],
-      ['Automationer', 'mdi:robot-outline', '/config/automation/dashboard', 'var(--acc)'], ['Loggar', 'mdi:text-box-search-outline', '/config/logs', 'var(--fel)']];
+    const LANKAR = [];
     const stopp = ['pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'keydown', 'keyup', 'keypress'].map(t => `on${t}="event.stopPropagation()"`).join(' ');
     return `<style>${A.css(k)}</style>${DEFS}
     <div class="aura ${A.temaKlass(k.tema)}" onpointerdown="window.Aura.ned(event, this); event.stopPropagation()" onclick="window.Aura.klick(event, this)" ${stopp}>
@@ -5533,7 +5527,7 @@ if (!window.Aura || window.Aura.v !== VER) {
   };
 
   // ═════════════ Uppdatering ═════════════
-  A.rot = (el) => el && el.shadowRoot && el.shadowRoot.querySelector('.aura');
+  A.rot = (el) => el && el.querySelector('.aura');
   A.render = (el, v) => {
     A.kort.add(el);
     const k = A.k = A.konf(v), nyckel = JSON.stringify(k);
@@ -5568,6 +5562,8 @@ if (!window.Aura || window.Aura.v !== VER) {
       try { h = A.S[n.dataset.s](n.dataset.arg, k); } catch (e) { console.error('Aura', n.dataset.s, e); h = `<div class="fel">Fel i ${esc(n.dataset.s)}: ${esc(e.message)}</div>`; }
       if (n._h !== h) { n.innerHTML = h; n._h = h; n.style.display = h ? '' : 'none'; andrat = true; }
     });
+    const library = rot.querySelector('.bib');
+    if (library) library.classList.toggle('aura-tv', !!library.querySelector('.tvp'));
     if (nu - (A._prickT || 0) > 5000 || andrat) { A._prickT = nu; A.prickSatt(rot, k); }
     if (!andrat) return A.tickRot(rot, nu);
     rot.classList.toggle('med-gnchip', !!rot.querySelector('.gnchip'));
@@ -5710,7 +5706,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     if (!c._merLyss) { c._merLyss = true; c.addEventListener('scroll', () => A.merSatt(c), { passive: true }); }
     A.merSatt(c); });
   A.merSatt = (c) => { const mer = c.scrollHeight - c.scrollTop - c.clientHeight > 8; c.classList.toggle('har-mer', mer);
-    let b = c.querySelector(':scope > .mer-knapp');
+    let b = Array.from(c.children).find(child => child.classList.contains('mer-knapp'));
     if (mer && !b) { b = document.createElement('button'); b.className = 'mer-knapp'; b.innerHTML = 'Mer ' + ik('mdi:chevron-down', 16);
       b.addEventListener('click', (e) => { e.stopPropagation(); c.scrollBy({ top: c.clientHeight * .7, behavior: 'smooth' }); }); c.appendChild(b); }
     if (!mer && b) b.remove(); };
@@ -5720,7 +5716,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     const lugn = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     [['.flikar', '.flik.pa'], ['.nav', `.navk[data-v="${A.sida}"]`], ['.larm .seg', 'button.pa'], ['.hand-filter', 'button.pa'], ['.kam-tumm', '.kam.tumm.pa'], ['.mflikar', 'button.pa'], ['.vk-vx', 'button.pa']].forEach(([sel, aktivSel]) => {
       const c = [...rot.querySelectorAll(sel)].find(x => x.offsetWidth) || rot.querySelector(sel); if (!c) return;
-      A.glidEl(c, c.querySelector(':scope > ' + aktivSel), sel, lugn);
+      A.glidEl(c, Array.from(c.children).find(child => child.matches(aktivSel)), sel, lugn);
     });
   };
   // Text som inte får plats rullar sakta fram och tillbaka (förslagen uppåt, låttitlar i sidled)
@@ -5731,7 +5727,7 @@ if (!window.Aura || window.Aura.v !== VER) {
       c.classList.toggle('rullar', d > 2); if (d > 2) { c.style.setProperty('--d', -(d + 4) + 'px'); c.style.setProperty('--t', (6 + d / 18).toFixed(1) + 's'); } });
   };
   A.glidEl = (c, akt, sel, lugn) => {
-      let g = c.querySelector(':scope > .glid');
+      let g = Array.from(c.children).find(child => child.classList.contains('glid'));
       if (!akt || !akt.offsetWidth) { if (g) g.style.display = 'none'; return; }
       if (!g) { g = document.createElement('i'); g.className = 'glid'; c.prepend(g); }
       c.classList.add('medglid'); g.style.display = '';
@@ -5785,7 +5781,7 @@ if (!window.Aura || window.Aura.v !== VER) {
   }, 1000);
 
   // ═════════════ Tryck och gester ═════════════
-  A.byt = (sida) => { if (A.sida !== sida) { const ord = A.SIDOR.map(x => x[0]); A.dir = ord.indexOf(sida) < ord.indexOf(A.sida) ? 'bak' : 'fram'; A.sida = sida; minne('sida', sida); try { window.scrollTo({ top: 0 }); } catch (e) {} } A.vibb(6); A.patchaAlla(); };
+  A.byt = (sida) => { if (A.sida !== sida) { const ord = A.SIDOR.map(x => x[0]); A.dir = ord.indexOf(sida) < ord.indexOf(A.sida) ? 'bak' : 'fram'; A.sida = sida; minne('sida', sida); try { window.scrollTo(0, 0); } catch (e) {} } A.vibb(6); A.patchaAlla(); };
   A.lasa = (input) => { A.las = { nod: input.closest('[data-s]'), till: Infinity };
     const slapp = () => { if (A.las) A.las.till = Date.now() + 1500; window.removeEventListener('pointerup', slapp, true); };
     window.addEventListener('pointerup', slapp, true); };
@@ -6249,7 +6245,7 @@ if (!window.Aura || window.Aura.v !== VER) {
       pending: ['mdi:shield-alert', '#F08A24', 'Larmet är på!', 'Ange koden för att slå av larmet innan tiden är ute.'],
       triggered: ['mdi:alarm-light', '#E5484D', 'LARMET GÅR', oppna ? `Utlöst av: ${oppna}` : 'Inbrottslarmet har gått.'] }[st];
     const kam = st === 'triggered' ? k.kameror.filter(id => S(id) && !ej(S(id))).slice(0, 4) : [];
-    const kamHtml = kam.map(id => { const t = S(id).attributes.access_token; return t ? `<div class="al-kam"><img alt="" src="/api/camera_proxy/${id}?token=${t}" data-still="/api/camera_proxy/${id}?token=${t}"><span>${esc(namn(id))}</span></div>` : ''; }).join('');
+      const kamHtml = kam.map(id => { const t = S(id).attributes.access_token, url = A.apiUrl(`/api/camera_proxy/${id}?token=${t}`); return t ? `<div class="al-kam"><img alt="" src="${esc(url)}" data-still="${esc(url)}"><span>${esc(namn(id))}</span></div>` : ''; }).join('');
     return `<style>
       #aura-larm { position:fixed; inset:0; z-index:9990; display:flex; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:16px; padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px)); font-family:Manrope,system-ui,sans-serif; color:${tx};
         background:radial-gradient(60% 60% at 50% 40%, ${I[1]}55, transparent 70%), rgba(8,6,4,.55); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); animation:alin .4s ease both; }
@@ -6338,7 +6334,7 @@ if (!window.Aura || window.Aura.v !== VER) {
       if (!kod) return;
       try { await A.hass.callService('alarm_control_panel', tj, { entity_id: id, code: kod }); stang(); }
       catch (e) { m.querySelector('[data-fel]').textContent = (e && e.message) || 'Fel kod';
-        m.querySelector('[data-ruta]').animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-12px)' }, { transform: 'translateX(12px)' }, { transform: 'translateX(0)' }], { duration: 320 });
+        if (m.querySelector('[data-ruta]').animate) m.querySelector('[data-ruta]').animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-12px)' }, { transform: 'translateX(12px)' }, { transform: 'translateX(0)' }], { duration: 320 });
         kod = ''; prickar(); }
     };
     const tryck = (v) => { if (v === 'x') return stang(); if (v === 'ok') return skicka(); if (kod.length < 12) kod += v; m.querySelector('[data-fel]').textContent = ''; prickar(); };
@@ -6350,4 +6346,4 @@ if (!window.Aura || window.Aura.v !== VER) {
   };
 }
 window.Aura.hass = hass;
-return true;
+}

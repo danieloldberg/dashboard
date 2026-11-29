@@ -1,3 +1,5 @@
+# HISTORISK REFERENS: används endast för import av mitt_hem, inte installation.
+# Installera den fristående webbappen enligt README.md i projektets rot.
 # ════════════════════════════════════════════════════════════════════════════
 #  AURA – ett helt nytt utseende för Home Assistant
 #  Kräver bara: custom:button-card (HACS). Kiosk-mode är valfritt.

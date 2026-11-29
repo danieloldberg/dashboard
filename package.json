@@ -1,0 +1,33 @@
+{
+  "name": "aura-standalone",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fristående Aura-webbapp för Home Assistants /config/www",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/serve.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "check": "npm run build && npm test && npm run test:browser",
+    "import-config": "node scripts/import-config.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.28.0",
+    "@babel/preset-env": "^7.28.0",
+    "@mdi/svg": "^7.4.47",
+    "acorn": "^8.15.0",
+    "core-js": "^3.45.0",
+    "esbuild": "^0.25.0",
+    "playwright": "^1.56.0",
+    "postcss": "^8.5.0",
+    "postcss-value-parser": "^4.2.0",
+    "qrcode-generator": "^1.5.2",
+    "whatwg-fetch": "^3.6.20",
+    "ws": "^8.18.0",
+    "yaml": "^2.8.0"
+  }
+}
