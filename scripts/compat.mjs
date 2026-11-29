@@ -1,12 +1,16 @@
 import valueParser from 'postcss-value-parser';
 
+export function standaloneText(text) {
+  return text.replace(/ha-icon/g, '.aura-icon')
+    .replace(/\.bib:has\(\.tvp\) \.sokfalt/g, '.bib.aura-tv .sokfalt');
+}
+
 // Rewrite modern CSS in template literals as well as static CSS. Unlike a
 // runtime polyfill this also covers popups, inline styles and hidden views.
 export function compatibleText(text) {
-  text = text.replace(/ha-icon/g, '.aura-icon')
+  text = standaloneText(text)
     .replace(/:where\(\.aura button\)/g, 'button')
     .replace(/:where\(\.aura h1, \.aura h2, \.aura h3, \.aura p\)/g, 'h1, h2, h3, p')
-    .replace(/\.bib:has\(\.tvp\) \.sokfalt/g, '.bib.aura-tv .sokfalt')
     .replace(/\bdvh\b/g, 'vh')
     .replace(/(\d)dvh/g, '$1vh')
     .replace(/env\(safe-area-inset-[a-z]+,\s*0px\)/g, '0px')

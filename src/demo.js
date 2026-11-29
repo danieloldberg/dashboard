@@ -8,7 +8,9 @@ export function createDemo(onChange) {
   add('light.kok', 'off', { friendly_name: 'Kökslampan', supported_color_modes: ['brightness'], brightness: 200 });
   add('sensor.temperatur', '21.5', { friendly_name: 'Temperatur', device_class: 'temperature', unit_of_measurement: '°C' });
   add('sensor.fukt', '45', { friendly_name: 'Luftfuktighet', device_class: 'humidity', unit_of_measurement: '%' });
-  add('sensor.elpris', '0.84', { friendly_name: 'Elpris', unit_of_measurement: 'SEK/kWh', today: Array.from({ length: 24 }, (_, i) => 0.5 + i / 30) });
+  const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+  add('sensor.elpris', '0.84', { friendly_name: 'Elpris', unit_of_measurement: 'SEK/kWh',
+    raw_today: Array.from({ length: 24 }, (_, i) => ({ start: new Date(+midnight + i * 3600000).toISOString(), value: 0.5 + i / 30 })) });
   add('weather.hem', 'partlycloudy', { friendly_name: 'Vädret', temperature: 12, humidity: 65, wind_speed: 8, wind_speed_unit: 'km/h', temperature_unit: '°C' });
   add('climate.huset', 'heat', { friendly_name: 'Värmepump', temperature: 22, current_temperature: 21.5, hvac_modes: ['off', 'heat', 'auto'], min_temp: 16, max_temp: 28, target_temp_step: 0.5 });
   add('cover.gardin', 'open', { friendly_name: 'Gardinen', device_class: 'curtain', current_position: 70, supported_features: 15 });

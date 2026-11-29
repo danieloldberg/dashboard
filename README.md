@@ -12,9 +12,11 @@ Appstart, anslutning, inloggning, ikoner och enhetsdialoger är fristående.
 
 1. Kopiera **innehållet i [`www/aura/`](www/aura/)** till **`/config/www/aura/`**.
    Färdigbyggda filer ingår; Node.js behövs inte på Home Assistant eller surfplattan.
-2. Kopiera `config.example.json` till **`config.json`** i samma katalog och
-   ändra inställningarna under `mitt_hem`. Utan `config.json` används exemplet,
-   som automatiskt hittar bland annat lampor, rum, värme och mediaspelare.
+2. **Vid flytt från gamla Aura: importera dina befintliga inställningar**
+   enligt avsnittet nedan och kopiera din `config.json` till samma katalog.
+   Vid nyinstallation kan du börja med `config.example.json`.
+   Exemplet hittar bland annat lampor, rum, värme och mediaspelare automatiskt,
+   men saknar hemmets kopplingar till exempelvis elpris, väder och inköpslistor.
 3. Öppna den här adressen direkt i surfplattans webbläsare eller kioskapp:
 
    ```text
@@ -105,6 +107,15 @@ npm run import-config -- /sökväg/till/min-aura-dashboard.yaml
 Det läser `button_card_templates.mitt_hem.variables` och skapar
 `www/aura/config.json`. En befintlig fil skrivs inte över.
 Du kan även konvertera en YAML-fil med bara `mitt_hem` eller dess `_`-inställningar.
+HA:s JSON-export från `.storage/lovelace.dashboard_aura` stöds också:
+
+```sh
+npm run import-config -- /sökväg/till/lovelace.dashboard_aura
+```
+
+Hela inställningsblocket följer med, inklusive listor, egna bilder och avstängda
+funktioner. **Energi** visas när elpris, sol/batteri eller elbil är konfigurerat;
+**Väder** kräver `_vader`. Samma synlighetsregler gäller som i originalet.
 Originalets personliga exempel ligger i `legacy/dashboard/`; välj dina egna entiteter.
 
 ## Äldre surfplattor
@@ -117,10 +128,10 @@ avgör inte WebView-versionen. Den visas under kugghjulet.
 - Nödvändiga kompletteringar för nyare standardfunktioner följer med.
 - Appen använder vanliga DOM-element och lokala SVG-ikoner, inte HA:s
   webbkomponenter, Shadow DOM eller en modulladdare.
-- CSS har reservlösningar för bland annat `inset`, `place-items`, `color-mix`,
-  dynamiska viewport-enheter och flex/grid-avstånd.
+- Originalets CSS används i moderna webbläsare. Äldre motorer får reservlösningar
+  för bland annat `inset`, `place-items`, `color-mix`, viewport-enheter och avstånd.
 - Lättläge stänger av animationer och bakgrundsoskärpa. Färger och teman finns kvar.
-- Systemtypsnitt används, utan hämtning från Google Fonts.
+- Originalets Manrope-typsnitt följer med lokalt.
 
 **Verifierat:** ES5-syntax och automatiserade tester i aktuell Chromium, både
 surfplatte- och mobilstorlek, inklusive test med flera nyare API:er borttagna.
@@ -131,13 +142,17 @@ Versioner före 57 stöds inte av layouten.
 
 - ICA-listor, Music Assistant, Frigate, väder, spabad osv. använder samma
   backendintegrationer som originalet. Installera dem i HA om du behöver dem.
-- Kamera visar stillbilder via HA. Video/Frigate-klipp beror på webbläsarens
-  formatstöd; HA:s egna kamera-/WebRTC-dialoger laddas inte.
+- Kamera och bildentiteter visar bilder via HA. Kameradialogen har även **Live**
+  via HA:s MJPEG-proxy. Video/Frigate-klipp beror på webbläsarens formatstöd;
+  HA:s egna kamera-/WebRTC-dialoger laddas inte.
 - Enheternas **mer info** öppnar Auras egen status- och styrdialog.
-  Specialbyggda Lovelace-/Bubble-kort används inte. Dammsugarens gamla popup-länk
-  öppnar i stället enhetsdialogen.
+  Den har bland annat temperatur/driftläge, position, volym, sugkraft,
+  sensorns dygnshistorik och dammsugarkarta.
+  Specialbyggda Lovelace-/Bubble-kort används inte. En dammsugares gamla popup-länk
+  öppnar enhetsdialogen med kartknapp när `karta` är konfigurerad.
 - Streckkodsskanning använder webbläsarens `BarcodeDetector` när den finns.
-  På äldre WebView kan du söka eller skriva in koden manuellt.
+  Annars används en lokalt paketerad ZXing-läsare, även för foton på äldre WebView.
+- Systemsidans administrationslänkar öppnar Home Assistant i en separat flik.
 - QR-koder genereras lokalt. Valfria datatjänster som Open Food Facts,
   NOAA, RainViewer och Music Assistant-partyskärm behöver nätåtkomst.
 - Nedräkningar som måste fungera när surfplattan sover bör ligga i HA-skripten
@@ -169,11 +184,21 @@ Kontrollerna omfattar byggresultatets ES5-syntax, API-autentisering, svar från
 tjänsteanrop, tillståndsändringar under uppstart, återanslutning/prenumerationer,
 felhantering och appens vyer, styrning och dialoger. HA-protokollet testas mot
 en lokal simulering. Skärmbilder hamnar i `test-results/`.
+Paritetstester jämför alla tio siddefinitioner och 49 kortfunktioner mot
+originalmotorn. För att också testa dina importerade inställningar med simulerade
+enhetsvärden:
+
+```sh
+AURA_PARITY_CONFIG=www/aura/config.json npm run check
+```
+
+Se [funktionsöversynen](instruktionsbok/Funktionsoversyn.md) för omfattning och
+skillnader som följer av fristående drift.
 
 ## Uppdatera installationen
 
 Kör `npm ci` och `npm run build` om du har ändrat källkoden.
-Kopiera `index.html`, `app.js`, `app.css`, `qrcode.js` och `THIRD-PARTY.txt`
+Kopiera `index.html`, `app.js`, `app.css`, `qrcode.js`, `barcode.js`, `fonts/` och `THIRD-PARTY.txt`
 till `/config/www/aura/`, och ladda om sidan. **Behåll din `config.json` och dina bilder.**
 Appen lagrar inte en egen kodkopia i webbläsaren. Vid gammal version: rensa
 webbläsarens HTTP-cache eller gör en hård omladdning.

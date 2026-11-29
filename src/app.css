@@ -1,4 +1,10 @@
 /* Static shell and old-WebView fallbacks. The engine supplies the card themes. */
+@font-face { font-family: Manrope; font-style: normal; font-weight: 300; font-display: swap; src: url(fonts/manrope-300.woff2) format("woff2"); }
+@font-face { font-family: Manrope; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/manrope-400.woff2) format("woff2"); }
+@font-face { font-family: Manrope; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/manrope-500.woff2) format("woff2"); }
+@font-face { font-family: Manrope; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/manrope-600.woff2) format("woff2"); }
+@font-face { font-family: Manrope; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/manrope-700.woff2) format("woff2"); }
+@font-face { font-family: Manrope; font-style: normal; font-weight: 800; font-display: swap; src: url(fonts/manrope-800.woff2) format("woff2"); }
 html, body { margin: 0; min-height: 100%; background: #f5f2ec; font-family: Manrope, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 [hidden] { display: none !important; }
 button, input, select { font: inherit; }
@@ -37,8 +43,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 
 /* Base resets deliberately use low specificity in the generated motor CSS. */
 .aura-icon { vertical-align: middle; }
-.aura .nav { background-color: var(--yta); }
-.aura .kl-temp { color: var(--text); }
+.legacy-css .aura .nav { background-color: var(--yta); }
+.legacy-css .aura .kl-temp { color: var(--text); }
 .aura .lp-f, #aura-ljus .lp-f { min-height: 40px; }
 .aura .enh { touch-action: pan-y; }
 .aura .kh-t > *, .aura .pill > *, .aura .chip > * { flex-shrink: 0; }

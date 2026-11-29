@@ -10,6 +10,7 @@ Installationen beskrivs i [README](../README.md). Alla hem-inställningar ligger
 - `true`, `false`, tal och `[]` skrivs utan citattecken.
 - JSON tillåter inte kommentarer.
 - Använd `npm run import-config -- min-dashboard.yaml` för befintliga YAML-inställningar.
+- Samma kommando läser HA:s JSON-fil `.storage/lovelace.dashboard_aura`.
 
 `config.example.json` innehåller neutrala standardvärden. `config.json` ingår
 inte i versionshanteringen och ändras inte när appen byggs.
@@ -102,6 +103,7 @@ Detta är ett utdrag som läggs under `mitt_hem`, inte en komplett `config.json`
 | Ingen anslutning från HTTPS | Använd en HTTPS-adress till HA så att WebSocket går via WSS |
 | Värden finns men rum saknas | Ange `_rum` manuellt eller använd ett konto som kan läsa registren |
 | En funktion saknas | Kontrollera entitets-ID och att backendintegrationen finns i HA |
+| Energi eller Väder saknas | Importera gamla `mitt_hem`; kontrollera `_elpris` respektive `_vader`. Standardexemplet saknar dessa kopplingar |
 | Okänd gammal WebView | Kugghjulet visar webbläsarens user agent. Målnivån är 57+ |
 | Kort utanför skärmen/seg rendering | Aktivera Lättläge; på liten skärm kan innehållet rullas |
 | Fel eller saknade entiteter | **System → Utseende → Diagnos** listar konfigurerade ID:n som inte finns |

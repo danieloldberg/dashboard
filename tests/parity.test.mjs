@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import vm from 'node:vm';
+import { fullFixture, parityFixture } from './parity-fixture.mjs';
+
+// Frozen upstream baseline, also SHA-256 verified against the installed
+// Lovelace engine during the migration audit.
+const original = process.env.AURA_REFERENCE_ENGINE
+  ? await readFile(process.env.AURA_REFERENCE_ENGINE, 'utf8')
+  : execFileSync('git', ['show', '5620b41:www/aura/motor.js'], { encoding: 'utf8', maxBuffer: 2 * 1024 * 1024 });
+const current = await readFile('src/motor.js', 'utf8');
+const now = Date.now();
+const normalize = value => String(value).replace(/3\.19\.0-standalone\.\d+/g, '3.19.0')
+  .replace(/\/local\/aura\/bilder\//g, 'bilder/');
+const plain = value => JSON.parse(JSON.stringify(value));
+
+function loadEngine(source, fixture, standalone) {
+  const calls = [];
+  const hass = { ...fixture.hass, states: plain(fixture.states),
+    callService: async (...args) => { calls.push(args); return { response: {} }; },
+    callWS: async () => ({}), connection: { subscribeMessage: async () => () => Promise.resolve() }
+  };
+  class Clock extends Date {
+    constructor(...args) { super(...(args.length ? args : [now])); }
+    static now() { return now; }
+  }
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const context = {
+    hass, console, Date: Clock, URL, URLSearchParams, Image: class {},
+    localStorage: { getItem: () => null, setItem() {} },
+    setTimeout: () => 1, clearTimeout() {}, setInterval: () => 1, clearInterval() {}, requestAnimationFrame: () => 1,
+    document: { getElementById: () => ({}), querySelector: () => null, hidden: false,
+      visibilityState: 'visible', createElement: () => ({ style: {}, setAttribute() {} }), head: { appendChild() {} } },
+    navigator: {}, location: { origin: 'http://test', pathname: '/local/aura/index.html', search: '' },
+    history: { pushState() {} }, performance: { now: () => 0 },
+    innerWidth: 1280, innerHeight: 800, addEventListener() {}, dispatchEvent() {}, scrollTo() {},
+    matchMedia: () => ({ matches: false }),
+    fetch: async () => ({ json: async () => [], ok: true }),
+    AuraApiUrl: path => path,
+    AuraIcon: (icon, px = 20) => `<ha-icon icon="${esc(icon)}" style="--mdc-icon-size:${px}px;width:${px}px;height:${px}px;display:inline-flex;flex:none"></ha-icon>`
+  };
+  context.window = context;
+  vm.createContext(context);
+  vm.runInContext(standalone ? source.replace('export function initEngine', 'function initEngine') + '\ninitEngine(hass);'
+    : `(function(hass) { ${source}\n})(hass);`, context);
+  const engine = context.Aura;
+  engine.k = engine.konf(plain(fixture.settings));
+  return { engine, calls };
+}
+
+async function assertParity(fixture) {
+  const old = loadEngine(original, fixture, false), app = loadEngine(current, fixture, true);
+  assert.deepEqual(plain(app.engine.SIDOR), plain(old.engine.SIDOR));
+  assert.deepEqual(plain(app.engine.sidor(app.engine.k)), plain(old.engine.sidor(old.engine.k)));
+  assert.equal(normalize(JSON.stringify(app.engine.k)), normalize(JSON.stringify(old.engine.k)), 'All resolved home settings match');
+  const slots = Object.keys(old.engine.S);
+  assert.equal(slots.length, 49, 'Audit must cover every original card renderer');
+  assert.deepEqual(Object.keys(app.engine.S), slots);
+  const stripCSS = html => normalize(html.replace(/<style>[\s\S]*?<\/style>/g, ''));
+  assert.equal(stripCSS(app.engine.skal(app.engine.k)), stripCSS(old.engine.skal(old.engine.k)), 'Navigation, page structure, slots and administration links match');
+  for (const name of slots) {
+    if (name === 'spa' && !app.engine.k.spa) continue; // Not mounted without a spa.
+    const args = name === 'portgrupp' ? ['markis', 'gardin', 'rullgardin', 'garage'] :
+      name === 'varmekort' ? app.engine.k.varme.map(item => item.e) : [''];
+    for (const arg of args) {
+      const before = old.engine.S[name](arg, old.engine.k);
+      const after = app.engine.S[name](arg, app.engine.k);
+      assert.equal(normalize(after), normalize(before), 'Original card content: ' + name + '/' + arg);
+    }
+  }
+  const actions = [
+    { a: 'scen', e: 'scene.cozy' }, { a: 'tj', d: 'light.turn_on', e: 'light.vardagsrum', x: '{"brightness_pct":40}' },
+    { a: 'port', d: 'close_cover', e: 'cover.garage' }, { a: 'vmlage', e: 'climate.huset', v: 'heat' },
+    { a: 'media', d: 'media_play_pause' }, { a: 'allapa' }, { a: 'allaav' }
+  ];
+  for (const engine of [old.engine, app.engine]) {
+    for (const dataset of actions) {
+      const button = { dataset, classList: { contains: () => false, add() {}, toggle() {} }, closest: () => null };
+      await engine.klick({ target: { closest: () => button }, stopPropagation() {} }, { contains: () => true });
+    }
+  }
+  assert.deepEqual(plain(app.calls), plain(old.calls), 'Same controls emit the same service calls');
+}
+
+test('original and standalone match all ten pages, 49 card renderers and device commands', async () => {
+  await assertParity(fullFixture());
+});
+
+if (process.env.AURA_PARITY_CONFIG) {
+  test('the actual imported home retains original navigation, settings, card content and controls', async () => {
+    const config = JSON.parse(await readFile(process.env.AURA_PARITY_CONFIG, 'utf8'));
+    await assertParity(parityFixture(config.mitt_hem));
+  });
+}

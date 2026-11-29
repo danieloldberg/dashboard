@@ -3,7 +3,7 @@
    Inställningar läses från config.json av den fristående appen.
    ═══════════════════════════════════════════════════════════════════════════ */
 export function initEngine(hass) {
-const VER = "3.19.0-standalone.1";
+const VER = "3.19.0-standalone.2";
 if (!window.Aura || window.Aura.v !== VER) {
   const gammal = window.Aura;
   if (gammal && gammal.timer) clearInterval(gammal.timer);
@@ -5314,7 +5314,17 @@ if (!window.Aura || window.Aura.v !== VER) {
   // Streckkod: telefonens egen läsare om den finns (Chrome på Android), annars ett bibliotek (t.ex. iPhone)
   A.streckLasare = async () => { const F = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
     if ('BarcodeDetector' in window) { try { const f = await window.BarcodeDetector.getSupportedFormats(); if (f.includes('ean_13')) return new window.BarcodeDetector({ formats: F }); } catch (e) {} }
-    throw new Error('Webbläsaren saknar streckkodsläsare. Sök efter varan eller skriv in streckkoden.'); };
+    if (!window.AuraCreateBarcodeReader) {
+      if (!A._barcodeLoad) A._barcodeLoad = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'barcode.js';
+        script.onload = resolve;
+        script.onerror = () => { A._barcodeLoad = null; script.remove(); reject(new Error('Kunde inte läsa barcode.js')); };
+        document.head.appendChild(script);
+      });
+      await A._barcodeLoad;
+    }
+    return window.AuraCreateBarcodeReader(); };
   // Fönstret för att lägga till: sök med förpackningsbilder, vanliga varor och skanning
   A.handlaPop = (k) => {
     document.getElementById('aura-handla')?.remove();
@@ -5375,7 +5385,7 @@ if (!window.Aura || window.Aura.v !== VER) {
       }
       return ''; };
     const laddaLasare = async () => { if (lasare) return true;
-      try { lasare = await A.streckLasare(); return true; } catch (e) { visa('Kunde inte ladda streckkodsläsaren – kräver internet (' + ((e && e.message) || 'okänt fel') + ')', 7000); return false; } };
+      try { lasare = await A.streckLasare(); return true; } catch (e) { visa('Kunde inte ladda streckkodsläsaren (' + ((e && e.message) || 'okänt fel') + ')', 7000); return false; } };
     // Utan https får webbläsaren inte filma – då tar vi ett foto med telefonens kamera och läser streckkoden ur bilden
     const fotoSkanna = () => {
       const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.setAttribute('capture', 'environment'); f.style.display = 'none';
@@ -5481,7 +5491,8 @@ if (!window.Aura || window.Aura.v !== VER) {
     const sidor = A.sidor(k);
     const s = (n, cls = 'kort', arg = '') => `<div class="${cls}" data-s="${n}" data-arg="${esc(arg)}"></div>`;
     const sida = (id, inner) => sidor.some(x => x[0] === id) ? `<section class="sida" data-p="${id}">${inner()}</section>` : '';
-    const LANKAR = [];
+    const LANKAR = [['Inställningar', 'mdi:cog-outline', '/config/dashboard', 'var(--text)'], ['Integrationer', 'mdi:puzzle-outline', '/config/integrations/dashboard', 'var(--info)'],
+      ['Automationer', 'mdi:robot-outline', '/config/automation/dashboard', 'var(--acc)'], ['Loggar', 'mdi:text-box-search-outline', '/config/logs', 'var(--fel)']];
     const stopp = ['pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'keydown', 'keyup', 'keypress'].map(t => `on${t}="event.stopPropagation()"`).join(' ');
     return `<style>${A.css(k)}</style>${DEFS}
     <div class="aura ${A.temaKlass(k.tema)}" onpointerdown="window.Aura.ned(event, this); event.stopPropagation()" onclick="window.Aura.klick(event, this)" ${stopp}>
@@ -6245,7 +6256,7 @@ if (!window.Aura || window.Aura.v !== VER) {
       pending: ['mdi:shield-alert', '#F08A24', 'Larmet är på!', 'Ange koden för att slå av larmet innan tiden är ute.'],
       triggered: ['mdi:alarm-light', '#E5484D', 'LARMET GÅR', oppna ? `Utlöst av: ${oppna}` : 'Inbrottslarmet har gått.'] }[st];
     const kam = st === 'triggered' ? k.kameror.filter(id => S(id) && !ej(S(id))).slice(0, 4) : [];
-      const kamHtml = kam.map(id => { const t = S(id).attributes.access_token, url = A.apiUrl(`/api/camera_proxy/${id}?token=${t}`); return t ? `<div class="al-kam"><img alt="" src="${esc(url)}" data-still="${esc(url)}"><span>${esc(namn(id))}</span></div>` : ''; }).join('');
+    const kamHtml = kam.map(id => { const t = S(id).attributes.access_token, url = A.apiUrl(`/api/camera_proxy/${id}?token=${t}`); return t ? `<div class="al-kam"><img alt="" src="${esc(url)}" data-still="${esc(url)}"><span>${esc(namn(id))}</span></div>` : ''; }).join('');
     return `<style>
       #aura-larm { position:fixed; inset:0; z-index:9990; display:flex; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:16px; padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px)); font-family:Manrope,system-ui,sans-serif; color:${tx};
         background:radial-gradient(60% 60% at 50% 40%, ${I[1]}55, transparent 70%), rgba(8,6,4,.55); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); animation:alin .4s ease both; }

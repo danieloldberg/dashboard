@@ -1,11 +1,22 @@
 import { WebSocketServer } from 'ws';
 import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import { staticServer } from '../scripts/serve.mjs';
 
 export async function mockHA(options = {}) {
   const server = staticServer();
+  // Never use the developer's real home settings in ordinary test sessions.
+  const config = options.config || JSON.parse(await readFile('www/aura/config.example.json', 'utf8'));
+  const serve = server.listeners('request')[0];
+  server.removeAllListeners('request');
+  server.on('request', (request, response) => {
+    if (new URL(request.url, 'http://localhost').pathname.endsWith('/config.json')) {
+      response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      response.end(JSON.stringify(config));
+    } else serve(request, response);
+  });
   const ws = new WebSocketServer({ server });
-  const commands = [], connections = [], states = {
+  const commands = [], connections = [], states = options.states || {
     'light.test': { entity_id: 'light.test', state: 'off', attributes: { friendly_name: 'Testlampan', brightness: 128, supported_color_modes: ['brightness'] }, last_changed: new Date().toISOString(), last_updated: new Date().toISOString() }
   };
   const emitState = (id, value) => {
@@ -62,7 +73,7 @@ export async function mockHA(options = {}) {
       } else if (message.type === 'ping') {
         socket.send(JSON.stringify({ type: 'pong', id: message.id }));
       } else if (message.type === 'repairs/list_issues') reply({ issues: [] });
-      else if (message.type === 'history/history_during_period') reply({});
+      else if (message.type === 'history/history_during_period') reply(options.history || {});
       else reply([]);
     });
   });

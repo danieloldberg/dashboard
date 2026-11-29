@@ -5,7 +5,7 @@ import { parse } from 'acorn';
 import { compatibleText } from '../scripts/compat.mjs';
 
 test('shipped scripts are ES5 with no module loader or HA frontend dependency', async () => {
-  for (const file of ['app.js', 'qrcode.js']) parse(await readFile('www/aura/' + file, 'utf8'), { ecmaVersion: 5 });
+  for (const file of ['app.js', 'qrcode.js', 'barcode.js']) parse(await readFile('www/aura/' + file, 'utf8'), { ecmaVersion: 5 });
   const html = await readFile('www/aura/index.html', 'utf8');
   assert.doesNotMatch(html, /type="module"|\/frontend_latest\/|button-card/);
 });

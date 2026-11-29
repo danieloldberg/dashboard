@@ -24,6 +24,8 @@ try {
         delete Element.prototype.animate;
         delete window.globalThis;
         window.fetch = undefined;
+        const supports = CSS.supports.bind(CSS);
+        CSS.supports = (...args) => args.join(' ').includes('color-mix(') ? false : supports(...args);
       });
     }
     const page = await context.newPage();
