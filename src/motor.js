@@ -249,6 +249,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     ['varme', 'Värme', 'mdi:thermostat', 'Värme & klimat'],
     ['media', 'Media', 'mdi:music-note-outline', 'Musik & media'],
     ['energi', 'Energi', 'mdi:lightning-bolt-outline', 'Energi'],
+    ['bil', 'Bil', 'mdi:car-electric', 'Bil & laddning'],
     ['sakerhet', 'Säkerhet', 'mdi:shield-home-outline', 'Säkerhet'],
     ['vader', 'Väder', 'mdi:weather-partly-cloudy', 'Väder'],
     ['hushall', 'Hushåll', 'mdi:silverware-fork-knife', 'Hushållet'],
@@ -287,7 +288,7 @@ if (!window.Aura || window.Aura.v !== VER) {
   A.sidor = (k) => {
     const valda = k.sidor && k.sidor.filter((id, i, ids) => ids.indexOf(id) === i).map(id => A.SIDOR.find(s => s[0] === id)).filter(Boolean);
     const sidor = valda ? (valda.length ? valda : [A.SIDOR[0]]) : A.SIDOR.filter(([id]) => (id !== 'portar' || k.portar.length) && (id !== 'varme' || k.varme.length) &&
-    (id !== 'energi' || k.el || A.harSolBatt(k) || k.elbil) && (id !== 'sakerhet' || k.larm || k.kameror.length || k.dorrar.length) && (id !== 'vader' || k.vader))
+    (id !== 'energi' || k.el || A.harSolBatt(k) || k.elbil) && (id !== 'bil' || k.elbil) && (id !== 'sakerhet' || k.larm || k.kameror.length || k.dorrar.length) && (id !== 'vader' || k.vader))
     ;
     // Bara garage → sidan heter Garage
     return sidor.map(x => x[0] === 'portar' && k.portar.length && k.portar.every(p => p.typ === 'garage') ? ['portar', 'Garage', 'mdi:garage-variant', 'Garage'] : x);
@@ -1213,6 +1214,14 @@ if (!window.Aura || window.Aura.v !== VER) {
     .ellay.medsmart .smartkort, .ellay.medsmart .elapp { min-height:0; }
     .ellay.medsmart .appar-g { grid-template-columns:repeat(auto-fit, minmax(128px, 1fr)); gap:8px; } .ellay.medsmart .ap { padding:9px 11px; } .ellay.medsmart .ap-v { font-size:18px; }
     .ellay.medsmart .sm-bars { height:26px; margin:8px 0 2px; }
+    /* Bil-sidan: elbilen stor till vänster, smartladdning till höger, laddboxens nyckeltal underst */
+    .billay { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); grid-template-rows:minmax(0, 1fr) auto; gap:var(--gap); }
+    .billay > [data-s="elbil"] { grid-column:1; grid-row:1; min-height:0; overflow-y:auto; }
+    .billay > [data-s="smart"] { grid-column:2; grid-row:1; min-height:0; }
+    .billay > [data-s="boxstat"] { grid-column:1 / -1; grid-row:2; }
+    .billay:not(.medsmart) > [data-s="elbil"] { grid-column:1 / -1; }
+    .billay .eb-bil { height:110px; }
+    @media not all and (min-width:1000px) and (min-height:580px) { .billay { display:flex; flex-direction:column; } .billay > [data-s="elbil"] { overflow:visible; } }
     .smartkort { display:flex; flex-direction:column; } .smartkort .kh { margin-bottom:10px; }
     .sm-plan { display:flex; align-items:baseline; gap:8px; font-size:13px; font-weight:800; } .sm-plan span { color:var(--dim); font-weight:700; font-size:12px; }
     .sm-bars { display:grid; grid-template-columns:repeat(48, minmax(0, 1fr)); gap:2px; height:34px; align-items:end; margin:10px 0 4px; }
@@ -3841,18 +3850,23 @@ if (!window.Aura || window.Aura.v !== VER) {
   };
   R.elstat = (_, k) => {
     const d = A.elData(k);
+    if (!d) return '';
     const t = (txt, v, f) => `<div><span>${txt}</span><b${f ? ` style="color:${f}"` : ''}>${v}</b></div>`, kl = (x) => x ? `<small> kl ${String(x.h).padStart(2, '0')}</small>` : '';
     const heltal = (v) => Math.round(v).toLocaleString('sv-SE');
-    // Laddboxens egna nyckeltal (dag/session/temp/maxström) när box_prefix är inställt
-    const box = A.boxData(k);
-    const boxRutor = box ? [box.dag != null ? t('Laddat idag', `${kr(box.dag, 1)}<small> kWh</small>`) : '', box.session != null ? t('Session', `${kr(box.session, 1)}<small> kWh</small>`) : '',
-      box.temp != null ? t('Laddbox temp', `${kr(box.temp, 0)}<small>°</small>`) : '', box.effekt != null && box.laddar ? t('Laddar nu', `${kr(box.effekt, 1)}<small> kW</small>`) : '',
-      box.strom != null && box.laddar ? t('Ström', `${kr(box.strom, 1)}<small> A</small>`) : '', box.max != null ? t('Max ström', `${kr(box.max, 0)}<small> A</small>`) : ''].join('') : '';
-    if (!d) return boxRutor ? `<div class="kv elkv">${boxRutor}</div>` : '';
-    return `<div class="kv elkv">${t('Snitt idag', kr(d.snitt))}${t('Högst idag', kr(d.max) + kl(d.maxT))}${t('Lägst idag', kr(d.min) + kl(d.minT))}${boxRutor}
+    return `<div class="kv elkv">${t('Snitt idag', kr(d.snitt))}${t('Högst idag', kr(d.max) + kl(d.maxT))}${t('Lägst idag', kr(d.min) + kl(d.minT))}
       ${d.imorgonSnitt != null ? t('Snitt imorgon', kr(d.imorgonSnitt), d.imorgonSnitt < d.snitt ? 'var(--ok)' : d.imorgonSnitt > d.snitt * 1.1 ? 'var(--fel)' : '') : ''}
       ${d.idagKwh != null ? t('Förbrukat idag', `${kr(d.idagKwh, 1)}<small> kWh</small>`) : ''}${d.idagKr != null ? t('Kostnad idag', `${kr(d.idagKr, 0)}<small> kr</small>`) : ''}
       ${d.manad != null ? t('Månadskostnad', heltal(d.manad) + '<small> kr</small>', 'var(--acc)') : ''}${d.manadPrognos ? t('Prognos månad', '≈ ' + heltal(d.manadPrognos) + '<small> kr</small>') : ''}</div>`;
+  };
+
+  // Laddboxens nyckeltal på Bil-sidan (dag/session/temp/maxström) när box_prefix är inställt
+  R.boxstat = (_, k) => {
+    const box = A.boxData(k); if (!box) return '';
+    const t = (txt, v) => `<div><span>${txt}</span><b>${v}</b></div>`;
+    const rutor = [box.dag != null ? t('Laddat idag', `${kr(box.dag, 1)}<small> kWh</small>`) : '', box.session != null ? t('Session', `${kr(box.session, 1)}<small> kWh</small>`) : '',
+      box.temp != null ? t('Laddbox temp', `${kr(box.temp, 0)}<small>°</small>`) : '', box.effekt != null && box.laddar ? t('Laddar nu', `${kr(box.effekt, 1)}<small> kW</small>`) : '',
+      box.strom != null && box.laddar ? t('Ström', `${kr(box.strom, 1)}<small> A</small>`) : '', box.max != null ? t('Max ström', `${kr(box.max, 0)}<small> A</small>`) : ''].join('');
+    return rutor ? `<div class="kv elkv">${rutor}</div>` : '';
   };
 
   // Säkerhet-sidan
@@ -5695,6 +5709,7 @@ if (!window.Aura || window.Aura.v !== VER) {
               oninput="window.Aura.sokSnart(this)" onkeydown="if (event.key === 'Enter') { window.Aura.sokNu(this.value); this.blur(); }"></label>
               ${s('mflikar', 'mflikar')}${s('mlista', 'mlista rull-y')}</div></div>`)}
           ${sida('energi', () => `<div class="lay ellay ${A.harSolBatt(k) ? 'medsol' : ''} ${k.elbil ? 'medbil' : ''}${k.elbil && k.elbil.smartP ? ' medsmart' : ''}">${k.elbil ? `<div class="el-vanster">${s('elnu', 'kort rull-y')}${s('elbil', 'kort elbilkort')}</div>` : s('elnu', 'kort rull-y')}${s('elgraf', 'kort elgraf')}${k.elbil && k.elbil.smartP ? s('smart', 'kort smartkort rull-y') : ''}${s('elapp', 'kort elapp')}${A.harSolBatt(k) ? s('solkort', 'kort solkort rull-y') : ''}${s('elstat', 'kort')}</div>`)}
+          ${sida('bil', () => `<div class="lay billay ${k.elbil && k.elbil.smartP ? 'medsmart' : ''}">${s('elbil', 'kort elbilkort rull-y')}${k.elbil && k.elbil.smartP ? s('smart', 'kort smartkort rull-y') : ''}${k.elbil && k.elbil.box ? s('boxstat', 'kort') : ''}</div>`)}
           ${sida('sakerhet', () => `<div class="lay saklay ny ${k.kameror.length ? 'medkam' : ''} ${k.handelser ? 'medhand' : ''}">${s('larm', 'kort larmkort rull-y')}${k.kameror.length ? s('kameror', 'kort kamkort') : ''}${k.handelser ? s('handelser', 'kort handkort') : ''}${!k.larm ? s('skydd') : ''}</div>`)}
           ${sida('vader', () => `<div class="lay vlay">${s('vnu', 'kort vnu-kort')}<div class="kort rull-y vsidokort">${k.radar ? s('vradar', 'radar-slot') : ''}${s('vsido', k.radar ? 'sido-del' : 'sido-slot')}</div>${s('vkoll', 'kort rull-y')}${s('vute', 'kort rull-y')}${s('vprog')}</div>`)}
           ${sida('varme', () => `<div class="lay vmlay">${s('vmlagen', 'kort portlagen')}${k.varme.map(x => s('varmekort', 'kort vmkort', x.e)).join('')}</div>`)}

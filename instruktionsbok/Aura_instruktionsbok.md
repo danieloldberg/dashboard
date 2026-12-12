@@ -22,12 +22,12 @@ inte i versionshanteringen och ändras inte när appen byggs.
 Ange `_sidor` under `mitt_hem` i `config.json`:
 
 ```json
-"_sidor": ["hem", "ljus", "portar", "varme", "energi", "vader", "hushall"]
+"_sidor": ["hem", "ljus", "portar", "varme", "energi", "bil", "vader", "hushall"]
 ```
 
 Listan styr navigationens ordning och vilka sidor som byggs. Exemplet utelämnar
 Media, Säkerhet och System. Alla tillåtna ID:n är `hem`, `ljus`, `portar`,
-`varme`, `media`, `energi`, `sakerhet`, `vader`, `hushall`, `system`.
+`varme`, `media`, `energi`, `bil`, `sakerhet`, `vader`, `hushall`, `system`.
 Valda sidor visas även om deras enheter ännu inte har konfigurerats.
 Utan `_sidor` gäller originalets automatiska sidval.
 Dubbletter och okända ID:n ignoreras; om inga giltiga sidor återstår visas Hem.
@@ -134,14 +134,22 @@ sidorna ut som i originalet. Fullständig genomgång finns i
 - `box_prefix` hittar laddboxens sensorer (`status`, `charging_power`,
   `charging_current`, `daily_energy`, `session_energy`, `temperature`,
   `current_limit`). Statusraden *Laddboxen* visas på elbilskortet och
-  dag/session/temp/maxström som nyckeltal längst ner på Energi.
+  dag/session/temp/maxström som nyckeltal på Bil-sidan (se nedan).
 - `smart_prefix` hittar smartladdningens status-, plan- och
   inställningsentiteter (t.ex. EV Smart Charging). Kortet **Smart laddning**
-  på Energi visar status på svenska, planerat pass, 48 staplar över två dygn,
+  på Bil-sidan (och i kompakt form på Energi) visar status på svenska, planerat pass, 48 staplar över två dygn,
   *Starta nu/Stoppa* och – under *Inställningar* – prisgräns, minsta SoC,
   tider och flaggorna.
 - `laddlage` med tiderna hör till samma kort (*Laddläge & schema*).
 - `service` visar *Service om … km* på elbilskortet.
+
+**Bil-sidan** dyker upp i menyerna när `_elbil` är inställt (eller när
+`bil` står i `_sidor`). Där samlas elbilen i bred form (med mätarrutorna
+*TILL %*, kostnad och lås), Smart laddning-kortet och laddboxens nyckeltal.
+Energi-sidan behåller samtidigt det kompakta elbilskortet under *Just nu*,
+så elpriserna och bilen går att nå från båda hållen. Vill du bara ha sidan
+via `_sidor` ordnar du ordningen där; utan `bil` i listan visas inget
+Bil-avsnitt och Energi ser ut som förr.
 
 **Extra enheter på Hem** (`_enheter`), t.ex. kupévärmarens timer, TV-pluggen
 och ett volymtak:

@@ -88,7 +88,7 @@ test('laddbox och smartladdning hittas via prefix och visas i korten', () => {
   assert.equal(smart.statusTxt, 'Laddar nu');
   assert.equal(smart.bars.length, 48);
   assert.ok(smart.bars.some(Boolean), 'planerade pass ska markeras');
-  assert.match(smart.planTxt, /–/);
+  assert.match(smart.planTxt, /05:30/, 'planerad laddning ska ha en sluttid oavsett om passet startat än eller inte');
   assert.equal(smart.startId, 'button.smartladdning_manually_start_charging');
   assert.ok(smart.varden.some(x => x.label === 'Prisgräns' && x.varde.includes('kr/kWh')));
   assert.ok(smart.vxl.some(x => x.label === 'Kontinuerlig laddning'));
@@ -97,8 +97,9 @@ test('laddbox och smartladdning hittas via prefix och visas i korten', () => {
   assert.match(elbil, /Laddboxen/);
   assert.match(elbil, /Service om/);
   assert.match(elbil, /4\s488 km/);
-  assert.match(engine.S.elstat('', k), /Laddat idag/);
-  assert.match(engine.S.elstat('', k), /Max ström/);
+  assert.match(engine.S.boxstat('', k), /Laddat idag/);
+  assert.match(engine.S.boxstat('', k), /Max ström/);
+  assert.doesNotMatch(engine.S.elstat('', k), /Laddat idag/, 'laddboxnyckeltalen hör till Bil-sidan');
 
   const smartHtml = engine.S.smart('', k);
   assert.match(smartHtml, /Smart laddning/);
@@ -134,7 +135,9 @@ test('extra enheter, vitvaror, matsedel och husläge renderas där de hör hemma
   assert.match(vmlagen, /Super Saver/);
   assert.match(vmlagen, /Slut 19:00/);
   const skal = engine.skal(k);
+  assert.match(skal, /data-p="bil"/);
   assert.match(skal, /data-s="smart"/);
+  assert.match(skal, /data-s="boxstat"/);
   assert.match(skal, /data-s="vitvaror"/);
   assert.match(skal, /data-s="matsedel"/);
 });

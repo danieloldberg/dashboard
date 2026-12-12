@@ -25,6 +25,7 @@ bild-/kartvisning, MJPEG, driftläge, sugkraft, position, volym och sensorhistor
 | Värme | Termostater, temperatur, driftlägen och gemensamma lägen |
 | Media | Spelare, uppspelning, volym, bibliotek, kö, TV och Music Assistant |
 | Energi | Timpriser idag/imorgon, billigaste tider, apparatkostnader, förbrukning, sol/batteri och elbil |
+| Bil | Elbilen i bred form, laddboxens nyckeltal och Smart laddning (samma kort som på Energi, i större format) |
 | Säkerhet | Larm, kodpanel, dörrar, lås, sensorer, kameror, loggbok och Frigate |
 | Väder | Nuvarande väder, prognoser, radar, pollen, varningar, måne och norrsken |
 | Hushåll | Inköp/erbjudanden, skanning, att göra, kalender, dammsugare/karta, kaffe, buss, växter och spa |
@@ -51,10 +52,10 @@ testas i `tests/desktop-features.test.mjs`.
 
 | Desktop Dashboard | I Aura |
 |---|---|
-| Garo laddbox-kort (status, effekt, ström, dag/session, start/stopp) | Elbilskortet på **Energi**: laddboxrad via `_elbil.box_prefix` + `laddbox`, nyckeltalen i kortet underst |
+| Garo laddbox-kort (status, effekt, ström, dag/session, start/stopp) | Elbilskortet: laddboxrad via `_elbil.box_prefix` + `laddbox` (på **Bil**-sidan och kompakt på Energi); laddboxens nyckeltal på Bil-sidan |
 | EV6-service (km kvar) | Elbilskortet: rad via `_elbil.service` |
 | Laddläge + schemalagda tider (laddläges-väljare + på/av-tider) | Smartladdningskortets inställningar, via `_elbil.laddlage`, `laddlage_pa`, `laddlage_av` |
-| Smart laddning (EV Smart Charging: status, 48 h-plan, prisgräns, SoC, tider, start/stopp) | Eget kort **Smart laddning** på **Energi**, via `_elbil.smart_prefix`. Planen visas som 48 staplar; detaljer under *Inställningar* |
+| Smart laddning (EV Smart Charging: status, 48 h-plan, prisgräns, SoC, tider, start/stopp) | Eget kort **Smart laddning** på den nya **Bil**-sidan (och kompakt på Energi), via `_elbil.smart_prefix`. Planen visas som 48 staplar; detaljer under *Inställningar* |
 | Kupévärmare (timer, 30 min) | Hem-ruta via `_enheter` (timer-stöd även i enhetsdialogen: starta/pausa/avbryt) |
 | TV Plug, TV-volymstak, Blockera barnsurf | Hem-rutor via `_enheter` (växla på rutan; volymtakets värde visas och ändras via ikonknappen) |
 | Energy Mode + Super Saver-tid | **Värme**, i lägeskortet: `_huslage` + `_huslage_slut` |

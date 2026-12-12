@@ -33,7 +33,7 @@ try {
       await page.evaluate(() => document.fonts.ready);
       assert.equal(await page.evaluate(() => document.fonts.check('400 16px Manrope')), true);
       const nav = await page.locator('.nav [data-a="sida"]').evaluateAll(elements => elements.map(el => el.dataset.v));
-      if (fixture.name === 'full') assert.equal(nav.length, 10);
+      if (fixture.name === 'full') assert.equal(nav.length, 11); // 10 originalsidor + Bil (fixture har _elbil)
       assert.ok(nav.includes('energi') && nav.includes('vader'), 'Real configuration, not demo-only visibility');
       for (const id of nav) {
         await page.locator(`.nav [data-v="${id}"]`).click();
@@ -44,8 +44,8 @@ try {
         assert.ok(bounds?.width > 200 && bounds?.height > 30, 'Page is visible: ' + id);
       }
       await page.locator('.nav [data-v="energi"]').click();
-      await page.waitForFunction(() => document.querySelector('[data-s="elbil"]').textContent.trim());
-      assert.ok((await page.locator('[data-s="elbil"]').textContent()).includes(fixture.settings._elbil.namn));
+      await page.waitForFunction(() => document.querySelector('.sida[data-p="energi"] [data-s="elbil"]').textContent.trim());
+      assert.ok((await page.locator('.sida[data-p="energi"] [data-s="elbil"]').textContent()).includes(fixture.settings._elbil.namn));
       assert.equal(await page.locator('[data-s="elgraf"] .stapel').count(), 48, 'Today and tomorrow electricity prices are rendered');
       await page.waitForFunction(() => document.querySelector('.aura').dataset.sida === 'energi');
       await page.screenshot({ path: `test-results/${fixture.name}-energi.png`, fullPage: true, animations: 'disabled' });
