@@ -31,13 +31,44 @@ bild-/kartvisning, MJPEG, driftläge, sugkraft, position, volym och sensorhistor
 | System | Teman, diagnos, hälsa, server, batterier och administrationslänkar |
 
 Alla tio siddefinitioner, synlighetsregler, den normaliserade konfigurationen och
-49 kortfunktioner jämförs automatiskt med originalmotorn på samma testdata.
+49 ursprungliga kortfunktioner jämförs automatiskt med originalmotorn på samma testdata.
+De tre tillagda kortfunktionerna (smart, vitvaror, matsedel) tillåts utöver de 49.
 Representativa styrkommandon jämförs också.
 
 Webbläsartester använder både en komplett testkonfiguration och den importerade
 hemkonfigurationen med **simulerade enhetsvärden**. De kontrollerar navigation,
 48 timprisstaplar, elbil, dialogkommandon, historik, kartbilder och en faktiskt
 avkodad EAN-13 utan native-läsare eller extern nätåtkomst.
+
+## Tillagt från Desktop Dashboard (standalone.3, 2026-12-12)
+
+Funktioner som fanns i hemmets **Desktop Dashboard** (`mushroom-dashboard`, Mushroom-baserad)
+men saknades i Aura har lagts in som valfria tillägg där de hör hemma i systemet.
+Utan nya nycklar i `config.json` är inställningar, sidstruktur, kortinnehåll och
+styrkommandon fortfarande exakt som i originalet (paritetstestet ovan).
+De tre nya kortfunktionerna **smart** (smartladdning), **vitvaror** och **matsedel**
+testas i `tests/desktop-features.test.mjs`.
+
+| Desktop Dashboard | I Aura |
+|---|---|
+| Garo laddbox-kort (status, effekt, ström, dag/session, start/stopp) | Elbilskortet på **Energi**: laddboxrad via `_elbil.box_prefix` + `laddbox`, nyckeltalen i kortet underst |
+| EV6-service (km kvar) | Elbilskortet: rad via `_elbil.service` |
+| Laddläge + schemalagda tider (laddläges-väljare + på/av-tider) | Smartladdningskortets inställningar, via `_elbil.laddlage`, `laddlage_pa`, `laddlage_av` |
+| Smart laddning (EV Smart Charging: status, 48 h-plan, prisgräns, SoC, tider, start/stopp) | Eget kort **Smart laddning** på **Energi**, via `_elbil.smart_prefix`. Planen visas som 48 staplar; detaljer under *Inställningar* |
+| Kupévärmare (timer, 30 min) | Hem-ruta via `_enheter` (timer-stöd även i enhetsdialogen: starta/pausa/avbryt) |
+| TV Plug, TV-volymstak, Blockera barnsurf | Hem-rutor via `_enheter` (växla på rutan; volymtakets värde visas och ändras via ikonknappen) |
+| Energy Mode + Super Saver-tid | **Värme**, i lägeskortet: `_huslage` + `_huslage_slut` |
+| Tvätt/tork/disk/ugn-status | **Hushåll**, kortet Vitvaror via `_vitvaror` |
+| Skolmat (Skogsgläntan, Gånghesterskolan) | **Hushåll**, kortet Matsedel via `_matsedel` (rätterna läses ur sensorns `courses`/`meals`) |
+| Kontorslampa/-temp, fläktljus/-ström, utomhusgrupp, sänggrupp, varmvatten, Apple TV, barnens dörrar | Rummen/`_varme`/`_mediaspelare`/`_dorrar` i den egna `config.json` – behövde ingen ny kod |
+
+**Medvetet utelämnat:** Desktop Dashboards första charger-kort är en Easee-mall
+kopierad till Garo vars entiteter och `easee.*`-tjänster inte finns i Home Assistant
+(22 av 28 interna referenser saknas). Allt fungerande på det kortet (status, effekt,
+ström, session, dagens energi) täcks av laddboxraderna ovan. De gamla
+`skolmat.*`-entiteterna finns inte längre och är ersatta av matsedel-sensorerna
+(samma ompekning som i Desktop v2.0). Det dubbla EV-batteri-kortet behövs inte:
+SoC:n visas i elbilskortets mätare.
 
 ## Avgränsningar i verifieringen
 

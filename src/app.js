@@ -196,6 +196,10 @@ function entityDialog(id) {
     if (attrs.volume_level != null) controls += number('Volym', attrs.volume_level, 0, 1, 0.01, 'volume_set', 'volume_level', 'range');
     controls += select('Källa', attrs.source_list, attrs.source, 'select_source', 'source');
   }
+  if (domain === 'timer') {
+    controls += `<label>Tid att köra (h:mm:ss) <input data-timerdur type="text" placeholder="0:30:00" value="${esc(attrs.finishes_at ? '' : attrs.duration || '')}"></label>`;
+    controls += '<button data-timerstart>Starta</button>' + button('Pausa', 'pause') + button('Avbryt', 'cancel');
+  }
   if (domain === 'scene' || domain === 'script') controls += button('Aktivera', 'turn_on');
   if (domain === 'button' || domain === 'input_button') controls += button('Tryck', 'press');
   if (domain === 'climate') {
@@ -236,6 +240,10 @@ function entityDialog(id) {
     if (live) { stream = !stream; live.textContent = stream ? 'Stillbild' : 'Live'; panel.querySelector('.entity-camera').src = imageUrl(); return; }
     const target = event.target.closest('[data-service]');
     if (target) send(target.dataset.service, JSON.parse(target.dataset.json));
+    if (event.target.closest('[data-timerstart]')) {
+      const duration = panel.querySelector('[data-timerdur]')?.value.trim();
+      send('start', duration ? { duration } : {});
+    }
   });
   panel.addEventListener('change', event => {
     if (event.target.hasAttribute('data-number') && event.target.checkValidity()) {

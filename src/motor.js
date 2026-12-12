@@ -3,7 +3,7 @@
    Inställningar läses från config.json av den fristående appen.
    ═══════════════════════════════════════════════════════════════════════════ */
 export function initEngine(hass) {
-const VER = "3.19.0-standalone.2";
+const VER = "3.19.0-standalone.3";
 if (!window.Aura || window.Aura.v !== VER) {
   const gammal = window.Aura;
   if (gammal && gammal.timer) clearInterval(gammal.timer);
@@ -153,6 +153,12 @@ if (!window.Aura || window.Aura.v !== VER) {
     const tema = ['ljus', 'mork', 'noir', 'glas', 'linne', 'aurora'].includes(A.temaVal) ? A.temaVal : t0.startsWith('a') ? 'aurora' : t0.startsWith('li') ? 'linne' : t0.startsWith('g') ? 'glas' : t0.startsWith('n') ? 'noir' : t0.startsWith('m') ? 'mork' : 'ljus';
     return {
       ...(Array.isArray(v._sidor) ? { sidor: v._sidor } : {}),
+      // Tillval från Desktop Dashboard: extra enheter på Hem, vitvaror och matsedel i Hushåll, husläge i Värme.
+      // Nycklarna finns bara när de ställts in, så äldre konfigurerade hem ger exakt samma inställningar som förut.
+      ...(lista(v._enheter).length ? { enheter: lista(v._enheter).map(x => typeof x === 'string' ? { e: x } : { e: x.entity || x.e, namn: x.namn || '', ikon: x.ikon || '', varde: x.varde || '', enhet: x.enhet || '', varaktighet: x.varaktighet || '' }).filter(x => x.e) } : {}),
+      ...(lista(v._vitvaror).length ? { vitvaror: lista(v._vitvaror).map(x => typeof x === 'string' ? { e: x } : { e: x.entity || x.e, namn: x.namn || '', ikon: x.ikon || '' }).filter(x => x.e) } : {}),
+      ...(lista(v._matsedel).length ? { matsedel: lista(v._matsedel).map(x => typeof x === 'string' ? { e: x } : { e: x.entity || x.e, namn: x.namn || '' }).filter(x => x.e) } : {}),
+      ...(v._huslage ? { huslage: v._huslage, huslageSlut: v._huslage_slut || '' } : {}),
       tema, namn: v._hem_namn || 'Hemma', plats: v._plats || '', accent: v._accent || '', bild: A.bildUrl(v._bakgrundsbild),
       rum, scener, effekter, effektVal: v._ljuseffekt || '', effektScript: v._ljuseffekt_script || '',
       slack: v._slack_allt || '', slackMin: +v._slack_minuter || 5,
@@ -174,9 +180,18 @@ if (!window.Aura || window.Aura.v !== VER) {
         return ut; })(), varmeSank: parseFloat(v._varme_sank) || 2, varmeBorta: parseFloat(v._varme_borta_min) || 60,
       portVind: parseFloat(v._markis_vind) || 9, portSolTemp: parseFloat(v._solskydd_temp) || 24, portSolLage: v._solskydd_lage != null ? +v._solskydd_lage : 30,
       spa, elbil: (() => { const e = v._elbil && typeof v._elbil === 'object' ? v._elbil : v._elbil ? { prefix: v._elbil } : null; if (!e) return null;
-        return { namn: e.namn || 'Elbilen', prefix: String(e.prefix || '').replace(/^[a-z_]+\./, '').replace(/_$/, ''), batteri: e.batteri || '', rackvidd: e.rackvidd || '', laddstatus: e.laddstatus || '', effekt: e.effekt || '',
+        const ut = { namn: e.namn || 'Elbilen', prefix: String(e.prefix || '').replace(/^[a-z_]+\./, '').replace(/_$/, ''), batteri: e.batteri || '', rackvidd: e.rackvidd || '', laddstatus: e.laddstatus || '', effekt: e.effekt || '',
           kabel: e.kabel || '', tid: e.tid_kvar || '', mal: e.mal || '', klimat: e.klimat || '', laddbox: e.laddbox || '', las: e.las || '', kap: parseFloat(e.kapacitet) || 86, laddkw: parseFloat(e.laddeffekt) || 11,
-          farg: e.farg || '#59606A', bild: e.bild || 'etron' }; })(),
+          farg: e.farg || '#59606A', bild: e.bild || 'etron' };
+        // Tillval från Desktop Dashboard: fysisk laddbox (box_prefix), smartladdning (smart_prefix),
+        // laddläge/schema (laddlage*) och servicekilometrar (service). Nycklarna läggs bara till när de ställts in.
+        if (e.box_prefix) ut.box = String(e.box_prefix).replace(/^[a-z_]+\./, '').replace(/_$/, '');
+        if (e.smart_prefix) ut.smartP = String(e.smart_prefix).replace(/^[a-z_]+\./, '').replace(/_$/, '');
+        if (e.laddlage) ut.laddlage = e.laddlage;
+        if (e.laddlage_pa) ut.laddlagePa = e.laddlage_pa;
+        if (e.laddlage_av) ut.laddlageAv = e.laddlage_av;
+        if (e.service) ut.service = e.service;
+        return ut; })(),
       sol: { effekt: v._sol_effekt || '', idag: v._sol_idag || '', salt: v._sol_salt || '', hus: v._husets_effekt || '', prognos: v._sol_prognos || '', max: parseFloat(v._sol_max_kw) || 0,
         battNiva: v._batteri_niva || '', battEffekt: v._batteri_effekt || '', battKap: parseFloat(v._batteri_kapacitet) || 0, battOmv: !!v._batteri_effekt_omvand },
       elEffekt: v._el_effekt || '', elIdagKwh: v._el_forbrukning_idag || '', elIdagKr: v._el_kostnad_idag || '',
@@ -1190,6 +1205,25 @@ if (!window.Aura || window.Aura.v !== VER) {
     .ellay { display:grid; grid-template-columns:320px minmax(0, 1fr) minmax(0, 1fr); grid-template-rows:minmax(0, 1fr) auto auto; gap:var(--gap); }
     .ellay > [data-s="elnu"] { grid-column:1; grid-row:1 / 4; } .ellay > [data-s="elgraf"] { grid-column:2 / 4; grid-row:1; } .ellay > [data-s="elapp"] { grid-column:2 / 4; grid-row:2; }
     .ellay.medsol > [data-s="elapp"] { grid-column:2; } .ellay > [data-s="solkort"] { grid-column:3; grid-row:2; } .ellay > [data-s="elstat"] { grid-column:2 / 4; grid-row:3; }
+    /* Smart laddning: eget kort i andra raden, "Vad kostar det?" flyttar till tredje kolumnen */
+    .ellay.medsmart > [data-s="smart"] { grid-column:2; grid-row:2; } .ellay.medsmart > [data-s="elapp"] { grid-column:3; grid-row:2; }
+    .ellay.medsmart.medsol > [data-s="solkort"] { grid-column:3; grid-row:3; } .ellay.medsmart.medsol > [data-s="elstat"] { grid-row:4; }
+    /* Andra raden får dela höjden med första så surfplattan (1024×600) slipper klippta kort; smartkortet rullar i sig när inställningarna fälls ut */
+    .ellay.medsmart { grid-template-rows:minmax(0, 1fr) minmax(0, 1fr) auto; } .ellay.medsmart.medsol { grid-template-rows:minmax(0, 1fr) minmax(0, 1fr) auto auto; }
+    .ellay.medsmart .smartkort, .ellay.medsmart .elapp { min-height:0; }
+    .ellay.medsmart .appar-g { grid-template-columns:repeat(auto-fit, minmax(128px, 1fr)); gap:8px; } .ellay.medsmart .ap { padding:9px 11px; } .ellay.medsmart .ap-v { font-size:18px; }
+    .ellay.medsmart .sm-bars { height:26px; margin:8px 0 2px; }
+    .smartkort { display:flex; flex-direction:column; } .smartkort .kh { margin-bottom:10px; }
+    .sm-plan { display:flex; align-items:baseline; gap:8px; font-size:13px; font-weight:800; } .sm-plan span { color:var(--dim); font-weight:700; font-size:12px; }
+    .sm-bars { display:grid; grid-template-columns:repeat(48, minmax(0, 1fr)); gap:2px; height:34px; align-items:end; margin:10px 0 4px; }
+    .sm-bars i { display:block; border-radius:2px; background:var(--yta3); height:22%; } .sm-bars i.pa { background:var(--acc); height:100%; } .sm-bars i.nu { box-shadow:inset 0 0 0 1.5px var(--text); }
+    .sm-knappar { display:flex; gap:6px; margin-top:12px; } .sm-knappar button { flex:1; display:flex; align-items:center; justify-content:center; gap:5px; padding:8px 6px; border-radius:14px; background:var(--yta2); font-size:12px; font-weight:800; }
+    .sm-knappar button.go { background:color-mix(in srgb, var(--ok) 16%, var(--yta)); color:var(--ok); } .sm-knappar button.stop { background:color-mix(in srgb, var(--fel) 14%, var(--yta)); color:var(--fel); }
+    .sm-rad { display:flex; align-items:center; gap:9px; width:100%; text-align:left; padding:8px 2px; border-top:1px solid var(--rad); font-size:13px; font-weight:800; color:var(--text); }
+    .sm-rad .sm-ik { color:var(--dim); display:flex; flex:none; } .sm-rad small { display:block; font-size:11px; color:var(--dim); font-weight:700; }
+    .sm-rad .sm-varde { margin-left:auto; font-size:13px; font-weight:800; color:var(--dim); white-space:nowrap; } .sm-rad .vxl { margin-left:auto; flex:none; }
+    .sm-oppna { display:flex; align-items:center; gap:6px; margin-top:14px; font-size:12px; font-weight:800; color:var(--dim); } .sm-oppna svg { transition:transform .3s; } .sm-oppna.oppen svg { transform:rotate(180deg); }
+    .sm-rub { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.07em; color:var(--svag); margin:16px 0 4px; }
     /* Med elbil: kompakt bilkort under "Just nu" */
     .ellay > .el-vanster { grid-column:1; grid-row:1 / 4; display:flex; flex-direction:column; gap:var(--gap); min-height:0; } .el-vanster > [data-s="elnu"] { flex:1; min-height:0; } .el-vanster > .elbilkort { flex:none; }
     .elbilkort { display:flex; flex-direction:column; } .elbilkort .kh { margin-bottom:4px; }
@@ -1874,6 +1908,18 @@ if (!window.Aura || window.Aura.v !== VER) {
       .hk-kaffe .hh-bild > .produkt { top:3%; height:92%; }
       .hk-vaxt .hh-bild { flex:1 1 0 !important; min-height:84px; margin-bottom:8px; } .hk-vaxt .vx { padding:5px 0; }
     }
+    /* Vitvaror och matsedel i Hushåll, husläge i Värme, extra enheter på Hem */
+    .vv-rad { display:grid; grid-template-columns:auto minmax(0, 1fr) auto; gap:11px; align-items:center; padding:8px 0; border-top:1px solid var(--rad); width:100%; text-align:left; }
+    .vv-rad .vv-ik { width:38px; height:38px; border-radius:50%; background:var(--yta2); display:grid; place-items:center; color:var(--dim); flex:none; }
+    .vv-rad.pa .vv-ik { color:var(--acc); background:color-mix(in srgb, var(--acc) 15%, var(--yta2)); }
+    .vv-rad b { font-size:14px; font-weight:800; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .vv-rad small { font-size:12px; color:var(--dim); font-weight:700; display:block; }
+    .mat-rad { padding:9px 0; border-top:1px solid var(--rad); }
+    .mat-rad b { font-size:13.5px; font-weight:800; display:flex; align-items:center; gap:7px; } .mat-rad b .sm-ik { color:var(--acc); display:flex; }
+    .mat-rad ul { list-style:none; margin:5px 0 0; padding:0; display:grid; gap:3px; } .mat-rad li { font-size:13px; color:var(--dim); font-weight:700; line-height:1.35; }
+    .mat-rad.ingen li { color:var(--svag); font-style:italic; }
+    .huslage { margin-top:16px; padding-top:12px; border-top:1px solid var(--rad); } .huslage .hl-t { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.07em; color:var(--svag); margin-bottom:8px; display:flex; align-items:center; gap:6px; }
+    .huslage .hl-rad { display:flex; align-items:center; gap:8px; flex-wrap:wrap; } .huslage .hl-slut { margin-left:auto; font-size:12px; font-weight:800; color:var(--dim); display:flex; align-items:center; gap:5px; }
+    .enh-produkt { position:absolute; right:9%; top:26%; color:var(--dim); opacity:.75; pointer-events:none; display:flex; } .enh.pa .enh-produkt { color:var(--acc); opacity:1; }
     /* Butiken/kedjan i handlakortet, och flikar när det finns flera listor */
     .hl-kedja { flex:none; display:inline-flex; align-items:center; justify-content:center; height:18px; padding:0 6px; border-radius:6px; background:var(--kb); color:var(--kt);
       font:900 10.5px/1 Manrope, system-ui, sans-serif; letter-spacing:-.01em; font-style:italic; box-shadow:0 3px 8px -4px var(--kb); vertical-align:middle; }
@@ -2811,6 +2857,23 @@ if (!window.Aura || window.Aura.v !== VER) {
         if (dr || st) { const l = dr ? String(dr.state).split('.').pop().toLowerCase() : '', pa = st ? st.state === 'on' : true, br = l === 'run';
           rutor.push(enhet({ namn: 'Kaffe', sub: br ? 'Brygger …' : pa ? 'Redo' : 'Avstängd', ikon: 'mdi:coffee-outline', pa, produkt: A.produkt('kaffe', pa, '', { brygger: br }), c: '210,160,125',
             attr: 'data-a="sida" data-v="hushall"', tgl: st ? `<button class="vxl ${pa ? 'pa' : ''}" data-a="tj" data-d="switch.toggle" data-e="${st.entity_id}" aria-label="Ström"></button>` : '' })); } }
+      // Extra enheter (_enheter): t.ex. timer (kupévärmare), stickproppar och hjälpare som volymtak
+      (k.enheter || []).forEach(x => { const s = S(x.e); if (!s) return;
+        const dom = x.e.split('.')[0], vardeS = x.varde && S(x.varde), vardeTxt = vardeS && tal(x.varde) != null ? `${kr(tal(x.varde), 0)}${x.enhet ? ' ' + esc(x.enhet) : ''}` : '';
+        let pa = false, sub = '', tgl = '';
+        if (dom === 'timer') { const aktiv = s.state === 'active'; pa = aktiv;
+          const slut = s.attributes.finishes_at ? Date.parse(s.attributes.finishes_at) : 0;
+          sub = aktiv ? `Klar om ${slut ? mmss(Math.max(0, Math.round((slut - Date.now()) / 1000))) : '…'}` : s.state === 'paused' ? 'Pausad' : 'Av';
+          tgl = `<button class="vxl ${pa ? 'pa' : ''}" data-a="tj" data-d="timer.${aktiv ? 'cancel' : 'start'}" data-e="${x.e}" ${aktiv ? '' : `data-x='{"duration":"${esc(x.varaktighet || s.attributes.duration || '00:30:00')}"}'`} aria-label="${aktiv ? 'Avbryt' : 'Starta'}"></button>`;
+        } else if (dom === 'switch' || dom === 'input_boolean') { pa = s.state === 'on'; sub = `${pa ? 'På' : 'Av'}${vardeTxt ? ' · ' + vardeTxt : ''}`;
+          tgl = `<button class="vxl ${pa ? 'pa' : ''}" data-a="tj" data-d="${dom}.toggle" data-e="${x.e}" aria-label="Slå på eller av"></button>`;
+        } else if (dom === 'sensor') { const v = tal(x.e); sub = v != null ? `${kr(v, 1)}${s.attributes.unit_of_measurement ? ' ' + esc(s.attributes.unit_of_measurement) : ''}` : esc(s.state); pa = s.state === 'on';
+        } else if (dom === 'binary_sensor') { pa = s.state === 'on'; sub = pa ? 'Aktiv' : 'Inaktiv';
+          tgl = x.varde ? `<button class="vxl ex" data-a="info" data-e="${x.varde}" aria-label="Inställningar"></button>` : '';
+        }
+        rutor.push(enhet({ namn: x.namn || namn(x.e), sub, ikon: x.ikon || s.attributes.icon || 'mdi:power-plug-outline', pa, av: ej(s), c: pa ? '255,190,110' : '',
+          produkt: `<span class="enh-produkt">${ik(x.ikon || s.attributes.icon || 'mdi:power-plug-outline', 52)}</span>`,
+          attr: `data-a="info" data-e="${x.e}"`, ikA: `data-a="info" data-e="${vardeS ? x.varde : x.e}"`, tgl })); });
     }
     const aktiva = rutor.filter(x => x.startsWith('<div class="enh pa')).length;
     return kh(r ? r.ikon : 'mdi:view-grid-outline', r ? 'Lampor' : 'Mina enheter', `<span class="pill acc">${aktiva} aktiva</span>`)
@@ -3248,7 +3311,7 @@ if (!window.Aura || window.Aura.v !== VER) {
   // ═════════════ Diagnos: inställningar som pekar på saker som inte finns ═════════════
   A.diagnos = () => {
     const v = A._v || {}, st = A.hass.states, ut = [], sett = new Set();
-    const DOM = /^(light|switch|sensor|binary_sensor|media_player|camera|cover|climate|lock|alarm_control_panel|weather|vacuum|scene|script|input_select|input_boolean|input_number|todo|calendar|person|number|button|select|tts|remote|fan|valve|water_heater|sun|zone|device_tracker|image|event)\.[a-z0-9_]+$/;
+    const DOM = /^(light|switch|sensor|binary_sensor|media_player|camera|cover|climate|lock|alarm_control_panel|weather|vacuum|scene|script|input_select|input_boolean|input_number|input_datetime|todo|calendar|person|number|button|select|tts|remote|fan|valve|water_heater|sun|zone|device_tracker|image|event|timer)\.[a-z0-9_]+$/;
     const ga = (x, vag) => {
       if (typeof x === 'string') { if (DOM.test(x) && !st[x] && !sett.has(x)) { sett.add(x); ut.push({ vag, id: x }); } }
       else if (Array.isArray(x)) x.forEach((y, i) => ga(y, `${vag} › ${i + 1}`));
@@ -3408,17 +3471,99 @@ if (!window.Aura || window.Aura.v !== VER) {
       ${d.kabel ? `<path d="M217 60c3 16-4 30-17 44" fill="none" stroke="#1E1F23" stroke-width="3.6" stroke-linecap="round"/><rect x="213" y="57" width="8" height="6.5" rx="1.6" fill="#2A2C31"/>` : ''}
       ${hjul(76)}${hjul(202)}</svg>`;
   };
+  // Fysisk laddbox (t.ex. Garo) via prefix: sensor.<prefix>_status/_charging_power/_charging_current/_daily_energy/_session_energy/_temperature/_current_limit
+  const BOXSTAT = { CHARGING: 'Laddar', CHARGING_FINISHED: 'Laddning klar', CHARGING_PAUSED: 'Pausad', CONNECTED: 'Bil ansluten', NOT_CONNECTED: 'Ingen bil ansluten', DISABLED: 'Avstängd', SEARCH_COMM: 'Söker kontakt', INITIALIZATION: 'Startar', CHANGING: 'Statusändring', REMOTE_DISABLED: 'Fjärrstoppad', OVERHEAT: 'Överhettad', RCD_FAULT: 'Jordfelsfel', CABLE_FAULT: 'Kabelfel', LOCK_FAULT: 'Låsfel', CONTACTOR_FAULT: 'Kontaktorfel', UNKNOWN: 'Okänd', UNAVAILABLE: 'Otillgänglig' };
+  A.boxData = (k) => {
+    const c = k.elbil; if (!c || !c.box) return null;
+    const id = (suffix) => { const x = `sensor.${c.box}_${suffix}`; return S(x) ? x : ''; };
+    const statusId = id('status'), st = statusId ? S(statusId) : null;
+    const txt = st ? (BOXSTAT[st.state] || forsta(String(st.state).toLowerCase().replace(/_/g, ' '))) : '';
+    return { statusId, txt, laddar: !!(st && st.state === 'CHARGING'), effekt: tal(id('charging_power')), strom: tal(id('charging_current')),
+      dag: tal(id('daily_energy')), session: tal(id('session_energy')), temp: tal(id('temperature')), max: tal(id('current_limit')) };
+  };
+  // Smart laddning (t.ex. integrationen EV Smart Charging) via prefix: sensor.<prefix>_status/_charging
+  // samt switch./number./select./button.<prefix>_… som hittas på sina suffix. Inställningar visas i kortet Smart laddning.
+  const SMARTSTAT = { charging: ['Laddar nu', 'ok'], low_price_charging: ['Laddar – lågt pris', 'ok'], low_soc_charging: ['Laddar – låg SoC', 'ok'],
+    waiting_for_charging_to_begin: ['Laddning planerad', 'acc'], keeping_charger_on: ['Håller laddboxen på', 'acc'],
+    waiting_for_new_prices: ['Väntar på nya priser', 'varn'], no_charging_planned: ['Ingen laddning planerad', 'varn'],
+    disconnected: ['Bilen är inte inkopplad', 'varn'], smart_charging_not_active: ['Smart laddning avstängd', ''] };
+  const SMARTVXL = [['continuous_charging_preferred', 'Kontinuerlig laddning', 'mdi:timer-sand', 'Sammanhängande pass'],
+    ['keep_charger_on', 'Håll laddboxen på', 'mdi:ev-station', 'Boxen påslagen hela tiden'],
+    ['opportunistic_charging', 'Opportunistisk laddning', 'mdi:flash-outline', 'Ladda när tillfälle ges'],
+    ['low_price_charging', 'Lågt pris', 'mdi:piggy-bank-outline', ''], ['low_soc_charging', 'Låg SoC', 'mdi:battery-low', ''],
+    ['apply_price_limit', 'Använd prisgräns', 'mdi:cash-clock', 'Tillsammans med Prisgräns nedan']];
+  A.smartData = (k) => {
+    const c = k.elbil; if (!c || !c.smartP) return null;
+    const p = c.smartP;
+    const id = (dom, suffix) => { const x = `${dom}.${p}_${suffix}`; return S(x) ? x : ''; };
+    const statusId = id('sensor', 'status'), laddId = id('sensor', 'charging'), a = laddId ? S(laddId).attributes : {};
+    const [statusTxt, statusF] = statusId ? (SMARTSTAT[S(statusId).state] || [forsta(String(S(statusId).state).replace(/_/g, ' ')), '']) : ['Okänd status', ''];
+    // Planerad laddning: fönster ur attributen, annars ur schemat (15-minuterspass med värde > 0)
+    const schema = Array.isArray(a.charging_schedule) ? a.charging_schedule : [];
+    let planTxt = '', bars = [], nuBar = -1;
+    const nu = Date.now();
+    if (schema.length) {
+      const t0 = Date.parse(schema[0].start) || nu;
+      bars = Array.from({ length: 48 }, (_, i) => schema.some(x => { const t = Date.parse(x.start); return t >= t0 + i * 36e5 && t < t0 + (i + 1) * 36e5 && +x.value > 0; }));
+      nuBar = klamp(Math.floor((nu - t0) / 36e5), 0, 47);
+    }
+    const sT = Date.parse(a.charging_start_time || ''), eT = Date.parse(a.charging_stop_time || '');
+    if (!isNaN(sT) && !isNaN(eT)) {
+      const dag = new Date(sT).toDateString() === new Date(nu).toDateString() ? (sT <= nu ? 'Laddar till' : 'Idag') : 'Imorgon';
+      planTxt = `${dag === 'Laddar till' ? 'Laddar till kl ' + hm(new Date(eT)) : `${dag} ${hm(new Date(sT))}–${hm(new Date(eT))}`}${a.charging_number_of_hours ? ` · ${kr(+a.charging_number_of_hours, 1)} h` : ''}`;
+    } else if (schema.length) {
+      const f = schema.find(x => +x.value > 0 && Date.parse(x.start) >= nu - 9e5), l = [...schema].reverse().find(x => +x.value > 0);
+      if (f && l) planTxt = `Planerad ${hm(new Date(f.start))}–${hm(new Date(l.end || l.start))}`;
+    }
+    if (!planTxt) planTxt = statusTxt === 'Ingen laddning planerad' ? 'Ingen laddning planerad' : a.charging_is_planned ? 'Laddning planerad' : '';
+    const num = (suffix, label, sub, enhet, dec) => { const e = id('number', suffix); if (!e) return null; const v = tal(e);
+      return { e, label, sub, ikon: 'mdi:gauge', varde: v != null ? `${kr(v, dec != null ? dec : (v % 1 ? 2 : 0))}${enhet ? ' ' + enhet : ''}` : '–' }; };
+    const sel = (suffix, label, sub) => { const e = id('select', suffix); if (!e) return null; const v = S(e).state;
+      return { e, label, sub, ikon: 'mdi:menu-down', varde: v === 'None' ? 'Inget' : v }; };
+    const aktId = id('switch', 'smart_charging_activated');
+    return { statusId, statusTxt, statusF, planTxt, bars, nuBar, aktId,
+      varden: [num('electricity_price_limit', 'Prisgräns', 'Ladda bara under den här nivån', 'kr/kWh', 2), num('minimum_ev_soc', 'Minsta SoC', 'Behåll minst så här mycket', '%', 0),
+        sel('charge_completion_time', 'Klart senast', '18:00-kortet: senast färdig'), sel('charge_start_time', 'Tidigast start', 'Börja aldrig före')].filter(Boolean),
+      vxl: [...(id('switch', 'ev_connected') ? [{ e: id('switch', 'ev_connected'), label: 'Bil inkopplad', sub: '', ikon: 'mdi:car-connected' }] : []),
+        ...SMARTVXL.map(([suffix, label, ikon, sub]) => { const e = id('switch', suffix); return e ? { e, label, ikon, sub, pa: S(e).state === 'on' } : null; }).filter(Boolean)],
+      startId: id('button', 'manually_start_charging'), stoppId: id('button', 'manually_stop_charging') };
+  };
+  R.smart = (_, k) => {
+    const d = A.smartData(k);
+    if (!d) return kh('mdi:ev-station', 'Smart laddning') + tom('Hittar ingen smartladdning – kontrollera smart_prefix i _elbil', 'mdi:ev-station');
+    const vardenRad = (x) => `<button class="sm-rad" data-a="info" data-e="${x.e}"><span class="sm-ik">${ik(x.ikon, 17)}</span><span>${esc(x.label)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span><span class="sm-varde">${esc(x.varde)}</span></button>`;
+    const vxlRad = (x) => `<div class="sm-rad"><span class="sm-ik">${ik(x.ikon, 17)}</span><span>${esc(x.label)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span><button class="vxl ${S(x.e) && S(x.e).state === 'on' ? 'pa' : ''}" data-a="tj" data-d="switch.toggle" data-e="${x.e}" aria-label="${esc(x.label)}"></button></div>`;
+    const c = k.elbil, laddage = [];
+    if (c.laddlage && S(c.laddlage)) { const v = S(c.laddlage).state;
+      laddage.push({ e: c.laddlage, label: 'Laddläge', sub: v === 'Scheduled' ? 'Följer tiderna nedan' : '', ikon: 'mdi:playlist-check', varde: { On: 'På', Off: 'Av', Scheduled: 'Schemalagt' }[v] || v }); }
+    if (c.laddlagePa && S(c.laddlagePa)) laddage.push({ e: c.laddlagePa, label: 'Starttid', sub: '', ikon: 'mdi:clock-start', varde: String(S(c.laddlagePa).state).slice(0, 5) });
+    if (c.laddlageAv && S(c.laddlageAv)) laddage.push({ e: c.laddlageAv, label: 'Stopptid', sub: '', ikon: 'mdi:clock-end', varde: String(S(c.laddlageAv).state).slice(0, 5) });
+    const oppen = !!A.smartOppna;
+    return kh('mdi:ev-station', 'Smart laddning', `<span class="pill ${d.statusF}">${esc(d.statusTxt)}</span>`)
+      + (d.planTxt ? `<div class="sm-plan">${ik('mdi:calendar-clock-outline', 16)}<b>${esc(d.planTxt)}</b></div>` : '')
+      + (d.bars.length ? `<div class="sm-bars" title="Planerad laddning närmaste 48 timmarna">${d.bars.map((pa, i) => `<i class="${pa ? 'pa' : ''} ${i === d.nuBar ? 'nu' : ''}"></i>`).join('')}</div>` : '')
+      + (d.startId || d.stoppId ? `<div class="sm-knappar">${d.startId ? `<button class="go" data-a="tj" data-d="button.press" data-e="${d.startId}">${ik('mdi:play-circle', 16)}Starta nu</button>` : ''}${d.stoppId ? `<button class="stop" data-a="tj" data-d="button.press" data-e="${d.stoppId}">${ik('mdi:stop-circle', 16)}Stoppa</button>` : ''}</div>` : '')
+      + (d.aktId ? vxlRad({ e: d.aktId, label: 'Smart laddning', sub: 'Styr laddningen efter elpriset', ikon: 'mdi:flash-outline' }) : '')
+      + `<button class="sm-oppna ${oppen ? 'oppen' : ''}" data-a="smartinst">Inställningar ${ik('mdi:chevron-down', 16)}</button>`
+      + (oppen ? `${laddage.length ? `<div class="sm-rub">Laddläge & schema</div>${laddage.map(vardenRad).join('')}` : ''}
+        ${d.varden.length ? `<div class="sm-rub">Pris & tider</div>${d.varden.map(vardenRad).join('')}` : ''}
+        ${d.vxl.length ? `<div class="sm-rub">Alternativ</div>${d.vxl.map(vxlRad).join('')}` : ''}` : '');
+  };
   R.elbil = (_, k) => {
     const c = k.elbil, d = A.elbilData(k);
     if (!d || d.soc == null) return kh('mdi:car-electric', esc(c.namn)) + tom('Hittar inte bilens batterinivå – kontrollera _elbil i mitt_hem', 'mdi:car-electric-outline');
     const status = d.laddar ? ['Laddar', 'ok'] : d.full && d.kabel ? ['Fulladdad', 'ok'] : d.kabel ? ['Ansluten', ''] : ['Ej ansluten', d.soc < 30 ? 'varn' : ''];
     const ebf = d.soc < 20 ? 'var(--fel)' : d.soc < 40 ? 'var(--varn)' : 'var(--ok)', rad = (ikon, t, v) => `<div>${ik(ikon, 15)}<span>${t}</span><b>${v}</b></div>`;
     const kl = (x) => `${String(x.h).padStart(2, '0')}–${String((x.h + (d.billig ? d.billig.n : 1)) % 24).padStart(2, '0')}`;
-    const info = [d.laddar ? rad('mdi:lightning-bolt', 'Laddar', `${d.effekt != null ? kr(d.effekt, 1) + ' kW' : ''}`) : '',
+    const box = A.boxData(k);
+    const infoRader = [d.laddar ? rad('mdi:lightning-bolt', 'Laddar', `${d.effekt != null ? kr(d.effekt, 1) + ' kW' : ''}`) : '',
       d.laddar && d.klar ? rad('mdi:flag-checkered', `Klar till ${Math.round(d.mal)} %`, `kl ${hm(d.klar)}`) : '',
       !d.laddar && !d.full && d.billig ? rad('mdi:piggy-bank-outline', 'Billigast att ladda', `${d.billig.fr.dag ? 'imorgon ' : ''}${kl(d.billig.fr)} · ≈ ${kr(d.billig.kr, 0)} kr`) : '',
       !d.laddar && !d.full && d.behov != null && !d.billig ? rad('mdi:battery-arrow-up-outline', `Till ${Math.round(d.mal)} %`, `${kr(d.behov, 0)} kWh`) : '',
-      d.last && d.last !== 'locked' ? rad('mdi:car-key', 'Bilen', `<span style="color:var(--varn)">olåst</span>`) : ''].filter(Boolean).slice(0, 2).join('');
+      d.last && d.last !== 'locked' ? rad('mdi:car-key', 'Bilen', `<span style="color:var(--varn)">olåst</span>`) : ''].filter(Boolean).slice(0, 2);
+    if (box && box.txt) infoRader.push(rad('mdi:ev-station', 'Laddboxen', `${esc(box.txt)}${box.laddar && box.effekt != null ? ` · ${kr(box.effekt, 1)} kW` : ''}`));
+    if (c.service && tal(c.service) != null) infoRader.push(rad('mdi:wrench-clock-outline', 'Service om', `${Math.round(tal(c.service)).toLocaleString('sv-SE')} km`));
+    const info = infoRader.join('');
     const ruta = (t, v) => `<div>${t}<b>${v}</b></div>`;
     const mer = [d.behov != null && !d.full ? ruta(`Till ${Math.round(d.mal)} %`, `${kr(d.behov, 0)} kWh`) : '', d.billig && !d.laddar ? ruta('Kostar att ladda', `≈ ${kr(d.billig.kr, 0)} kr`) : '',
       d.id.matare && tal(d.id.matare) != null ? ruta('Mätarställning', `${Math.round(tal(d.id.matare)).toLocaleString('sv-SE')} km`) : '', d.last ? ruta('Lås', d.last === 'locked' ? 'Låst' : `<span style="color:var(--varn)">Olåst</span>`) : ''].filter(Boolean).slice(0, 4).join('');
@@ -3696,10 +3841,15 @@ if (!window.Aura || window.Aura.v !== VER) {
   };
   R.elstat = (_, k) => {
     const d = A.elData(k);
-    if (!d) return '';
     const t = (txt, v, f) => `<div><span>${txt}</span><b${f ? ` style="color:${f}"` : ''}>${v}</b></div>`, kl = (x) => x ? `<small> kl ${String(x.h).padStart(2, '0')}</small>` : '';
     const heltal = (v) => Math.round(v).toLocaleString('sv-SE');
-    return `<div class="kv elkv">${t('Snitt idag', kr(d.snitt))}${t('Högst idag', kr(d.max) + kl(d.maxT))}${t('Lägst idag', kr(d.min) + kl(d.minT))}
+    // Laddboxens egna nyckeltal (dag/session/temp/maxström) när box_prefix är inställt
+    const box = A.boxData(k);
+    const boxRutor = box ? [box.dag != null ? t('Laddat idag', `${kr(box.dag, 1)}<small> kWh</small>`) : '', box.session != null ? t('Session', `${kr(box.session, 1)}<small> kWh</small>`) : '',
+      box.temp != null ? t('Laddbox temp', `${kr(box.temp, 0)}<small>°</small>`) : '', box.effekt != null && box.laddar ? t('Laddar nu', `${kr(box.effekt, 1)}<small> kW</small>`) : '',
+      box.strom != null && box.laddar ? t('Ström', `${kr(box.strom, 1)}<small> A</small>`) : '', box.max != null ? t('Max ström', `${kr(box.max, 0)}<small> A</small>`) : ''].join('') : '';
+    if (!d) return boxRutor ? `<div class="kv elkv">${boxRutor}</div>` : '';
+    return `<div class="kv elkv">${t('Snitt idag', kr(d.snitt))}${t('Högst idag', kr(d.max) + kl(d.maxT))}${t('Lägst idag', kr(d.min) + kl(d.minT))}${boxRutor}
       ${d.imorgonSnitt != null ? t('Snitt imorgon', kr(d.imorgonSnitt), d.imorgonSnitt < d.snitt ? 'var(--ok)' : d.imorgonSnitt > d.snitt * 1.1 ? 'var(--fel)' : '') : ''}
       ${d.idagKwh != null ? t('Förbrukat idag', `${kr(d.idagKwh, 1)}<small> kWh</small>`) : ''}${d.idagKr != null ? t('Kostnad idag', `${kr(d.idagKr, 0)}<small> kr</small>`) : ''}
       ${d.manad != null ? t('Månadskostnad', heltal(d.manad) + '<small> kr</small>', 'var(--acc)') : ''}${d.manadPrognos ? t('Prognos månad', '≈ ' + heltal(d.manadPrognos) + '<small> kr</small>') : ''}</div>`;
@@ -4298,7 +4448,8 @@ if (!window.Aura || window.Aura.v !== VER) {
     return `<div class="pl-lagen">${L.map(([a, v, t, i, sub]) => `<button class="pl-lage" data-a="${a}" data-v="${v}"><span>${ik(i, 20)}</span><b>${t}</b><small>${sub}</small></button>`).join('')}</div>
       <div class="pl-forslag">${f.length ? f.slice(0, 2).map(x => `<div class="pl-f" style="--plf:${x.f}"><span class="pl-fik">${ik(x.ikon, 18)}</span><div><b>${esc(x.t)}</b><small>${esc(x.s)}</small></div>
           <button class="pl-ja" ${x.a}>${esc(x.knapp)}</button><button class="pl-nej" data-a="ignorera" data-v="${esc(x.nyckel)}" aria-label="Ignorera">${ik('mdi:close', 15)}</button></div>`).join('')
-        : `<div class="pl-lugnt">${ik('mdi:check-circle-outline', 18)}<div><b>${sankt ? `Värmen är sänkt ${k.varmeSank}°` : 'Inga förslag just nu'}</b><small>${esc(info || 'Allt ser bra ut')}</small></div></div>`}</div>`;
+        : `<div class="pl-lugnt">${ik('mdi:check-circle-outline', 18)}<div><b>${sankt ? `Värmen är sänkt ${k.varmeSank}°` : 'Inga förslag just nu'}</b><small>${esc(info || 'Allt ser bra ut')}</small></div></div>`}</div>${k.huslage && S(k.huslage) ? `
+      <div class="huslage"><div class="hl-t">${ik('mdi:home-lightning-bolt-outline', 15)}Husets läge</div><div class="hl-rad"><div class="vm-chips" style="flex:1">${(S(k.huslage).attributes.options || []).map(o => `<button class="${S(k.huslage).state === o ? 'pa' : ''}" data-a="tj" data-d="input_select.select_option" data-e="${k.huslage}" data-x='${esc(JSON.stringify({ option: o }))}'>${esc(o)}</button>`).join('')}</div>${k.huslageSlut && S(k.huslageSlut) ? `<button class="hl-slut" data-a="info" data-e="${k.huslageSlut}">${ik('mdi:clock-outline', 14)}Slut ${esc(String(S(k.huslageSlut).state).slice(0, 5))}</button>` : ''}</div></div>` : ''}`;
   };
   // Checklistan i larmkortet: en rad per sort, tryck för att se varje givare
   A.sakOppen = '';
@@ -5048,6 +5199,33 @@ if (!window.Aura || window.Aura.v !== VER) {
     return `<div class="hh">${kh('mdi:sprout-outline', 'Växter', `<span class="pill ${torra ? 'varn' : 'ok'}">${torra ? `${torra} törstiga` : 'Alla mår bra'}</span>`)}
       <div class="hh-bild" style="flex:.8">${A.produkt('vaxt', true, '', { hh: true, torst: torra })}</div><div>${rader || tom('Inga växtsensorer', 'mdi:sprout')}</div></div>`;
   };
+  // Vitvaror (_vitvaror): tvätt, tork, disk och ugn som statusrader. Körande maskin markeras, tryck öppnar enheten.
+  const VITSTAT = { on: ['Kör', 'varn'], run: ['Kör', 'varn'], running: ['Kör', 'varn'], paused: ['Pausad', 'varn'], pause: ['Pausad', 'varn'],
+    ready: ['Redo', 'ok'], finished: ['Klar', 'ok'], inactive: ['Står still', ''], idle: ['Står still', ''], off: ['Av', ''],
+    delayedstart: ['Startar snart', 'acc'], error: ['Fel', 'fel'], actionrequired: ['Behöver åtgärd', 'fel'], unavailable: ['Svarar inte', 'fel'], unknown: ['Okänd', ''] };
+  R.vitvaror = (_, k) => {
+    const lst = (k.vitvaror || []).filter(x => S(x.e));
+    if (!lst.length) return kh('mdi:washing-machine', 'Vitvaror') + tom('Inga vitvaror – lägg till _vitvaror i mitt_hem', 'mdi:washing-machine');
+    let aktiva = 0;
+    const rader = lst.map(x => { const s = S(x.e), st = String(s.state).toLowerCase(), [txt, f] = VITSTAT[st] || [forsta(st.replace(/_/g, ' ')), ''];
+      const kor = ['on', 'run', 'running'].includes(st); if (kor) aktiva++;
+      const ikon = x.ikon || (/wash|tvätt|tvatt/.test(x.e) ? 'mdi:washing-machine' : /dryer|tork/.test(x.e) ? 'mdi:tumble-dryer' : /dish|disk/.test(x.e) ? 'mdi:dishwasher' : /oven|ugn/.test(x.e) ? 'mdi:stove' : 'mdi:power-plug-outline');
+      return `<button class="vv-rad ${kor ? 'pa' : ''}" data-a="info" data-e="${x.e}"><span class="vv-ik">${ik(ikon, 19)}</span><div style="min-width:0"><b>${esc(x.namn || namn(x.e))}</b><small>${esc(txt)} · ${sedan(Date.parse(s.last_changed)).replace(' sedan', '')}</small></div><span class="pill ${f}">${esc(txt)}</span></button>`; }).join('');
+    return `<div class="hh">${kh('mdi:washing-machine', 'Vitvaror', `<span class="pill ${aktiva ? 'varn' : 'ok'}">${aktiva ? `${aktiva} kör` : 'Alla stilla'}</span>`)}${rader}</div>`;
+  };
+  // Matsedel (_matsedel): skolans lunch/förskola. Rätterna läses ur attributen courses/meals, annars ur tillståndstexten.
+  R.matsedel = (_, k) => {
+    const lst = (k.matsedel || []).filter(x => S(x.e));
+    if (!lst.length) return kh('mdi:food-outline', 'Matsedel') + tom('Ingen matsedel – lägg till _matsedel i mitt_hem', 'mdi:food-off-outline');
+    const rader = lst.map(x => { const s = S(x.e), a = s.attributes;
+      let ratter = [];
+      if (Array.isArray(a.courses) && a.courses.length) ratter = a.courses.map(String);
+      else if (Array.isArray(a.meals) && a.meals.length) ratter = a.meals.reduce((ut, m) => ut.concat(Array.isArray(m.courses) ? m.courses.map(String) : []), []);
+      else if (s.state && !ej(s) && s.state !== 'Ingen meny idag') ratter = String(s.state).split('\n').map(t => t.replace(/^\*\*[^*]+:\*\*\s*/, '').replace(/^[•\-]\s*/, '').trim()).filter(Boolean);
+      const ingen = !ratter.length;
+      return `<button class="mat-rad ${ingen ? 'ingen' : ''}" data-a="info" data-e="${x.e}" style="display:block;width:100%;text-align:left"><b><span class="sm-ik">${ik('mdi:food-outline', 16)}</span>${esc(x.namn || namn(x.e))}</b><ul>${ingen ? '<li>Ingen meny idag</li>' : ratter.map(r => `<li>${esc(r)}</li>`).join('')}</ul></button>`; }).join('');
+    return `<div class="hh">${kh('mdi:food-outline', 'Matsedel', `<span class="pill">${esc(new Date().toLocaleDateString('sv-SE', { weekday: 'short' }).replace('.', ''))}</span>`)}${rader}</div>`;
+  };
   R.kalender = (_, k) => {
     const ids = (k.kalendrar.length ? k.kalendrar : Object.keys(A.hass.states).filter(id => id.startsWith('calendar.'))).filter(id => S(id));
     A.hamtaKal(ids);
@@ -5516,7 +5694,7 @@ if (!window.Aura || window.Aura.v !== VER) {
             <div class="kort bib"><label class="sokfalt">${ik('mdi:magnify', 20)}<input type="search" enterkeyhint="search" placeholder="Sök låtar, artister, album, radio …"
               oninput="window.Aura.sokSnart(this)" onkeydown="if (event.key === 'Enter') { window.Aura.sokNu(this.value); this.blur(); }"></label>
               ${s('mflikar', 'mflikar')}${s('mlista', 'mlista rull-y')}</div></div>`)}
-          ${sida('energi', () => `<div class="lay ellay ${A.harSolBatt(k) ? 'medsol' : ''} ${k.elbil ? 'medbil' : ''}">${k.elbil ? `<div class="el-vanster">${s('elnu', 'kort rull-y')}${s('elbil', 'kort elbilkort')}</div>` : s('elnu', 'kort rull-y')}${s('elgraf', 'kort elgraf')}${s('elapp', 'kort elapp')}${A.harSolBatt(k) ? s('solkort', 'kort solkort rull-y') : ''}${s('elstat', 'kort')}</div>`)}
+          ${sida('energi', () => `<div class="lay ellay ${A.harSolBatt(k) ? 'medsol' : ''} ${k.elbil ? 'medbil' : ''}${k.elbil && k.elbil.smartP ? ' medsmart' : ''}">${k.elbil ? `<div class="el-vanster">${s('elnu', 'kort rull-y')}${s('elbil', 'kort elbilkort')}</div>` : s('elnu', 'kort rull-y')}${s('elgraf', 'kort elgraf')}${k.elbil && k.elbil.smartP ? s('smart', 'kort smartkort rull-y') : ''}${s('elapp', 'kort elapp')}${A.harSolBatt(k) ? s('solkort', 'kort solkort rull-y') : ''}${s('elstat', 'kort')}</div>`)}
           ${sida('sakerhet', () => `<div class="lay saklay ny ${k.kameror.length ? 'medkam' : ''} ${k.handelser ? 'medhand' : ''}">${s('larm', 'kort larmkort rull-y')}${k.kameror.length ? s('kameror', 'kort kamkort') : ''}${k.handelser ? s('handelser', 'kort handkort') : ''}${!k.larm ? s('skydd') : ''}</div>`)}
           ${sida('vader', () => `<div class="lay vlay">${s('vnu', 'kort vnu-kort')}<div class="kort rull-y vsidokort">${k.radar ? s('vradar', 'radar-slot') : ''}${s('vsido', k.radar ? 'sido-del' : 'sido-slot')}</div>${s('vkoll', 'kort rull-y')}${s('vute', 'kort rull-y')}${s('vprog')}</div>`)}
           ${sida('varme', () => `<div class="lay vmlay">${s('vmlagen', 'kort portlagen')}${k.varme.map(x => s('varmekort', 'kort vmkort', x.e)).join('')}</div>`)}
@@ -5526,7 +5704,9 @@ if (!window.Aura || window.Aura.v !== VER) {
             const hoga = [k.spa && s('spa', 'kort hk-spa'),
               k.handla ? s('handla', 'kort flex-kol hk-todo hlkort') : `<div class="kort flex-kol hk-todo hk-hog">${kh('mdi:format-list-checks', 'Kom ihåg')}${s('todo', 'rull-y')}${k.attGora ? `<label class="todo-ny">${ik('mdi:plus', 18)}<input type="text" enterkeyhint="done" placeholder="Lägg till …" onkeydown="if (event.key === 'Enter') window.Aura.todoNy(this)"></label>` : ''}</div>`].filter(Boolean);
             const ovr = [k.kaffe && s('kaffe', 'kort hk-kaffe'), k.dammar.length && s('dammsugare', 'kort hk-damm'),
+              k.vitvaror && s('vitvaror', 'kort hk-vit'),
               k.buss && `<div class="kort busskort hk-buss">${s('buss', 'buss-in')}${s('busspaminn', 'buss-st')}</div>`, k.vaxter.length && s('vaxter', 'kort rull-y hk-vaxt'),
+              k.matsedel && s('matsedel', 'kort hk-mat'),
               `<div class="kort flex-kol hk-kal">${s('kalender', 'rull-y')}</div>`].filter(Boolean);
             const n = ovr.length, kol = Math.max(1, Math.ceil(n / 2));
             if (n % 2 && n > 1) ovr[n - 1] = ovr[n - 1].replace('class="kort ', 'class="kort hk-bred ');
@@ -5858,6 +6038,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     if (a === 'portlage') return A.portLage(k, b.dataset.v);
     if (a === 'portalla') { const l = k.portar.filter(x => x.typ === b.dataset.v && S(x.e)).map(x => x.e); A.vibb(12); return l.length && A.tj('cover', b.dataset.d, { entity_id: l }); }
     if (a === 'sakgrupp') { A.sakOppen = A.sakOppen === b.dataset.v ? '' : b.dataset.v; A.vibb(5); return A.patchaAlla(); }
+    if (a === 'smartinst') { A.smartOppna = !A.smartOppna; A.vibb(5); return A.patchaAlla(); }
     if (a === 'kamval') { A.kamVald = b.dataset.v; minne('kamvald', A.kamVald); A.vibb(6); return A.patchaAlla(); }
     if (a === 'handfilter') { A.hand.filter = b.dataset.v; minne('handfilter', A.hand.filter); A.vibb(5); return A.patchaAlla(); }
     if (a === 'frigate') return A.frigatePanel(k, b.dataset.v);

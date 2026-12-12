@@ -6,7 +6,7 @@ import { compatibleText, standaloneText } from './compat.mjs';
 
 await mkdir('www/aura', { recursive: true });
 const motor = await readFile('src/motor.js', 'utf8');
-let iconSources = motor + await readFile('src/app.js', 'utf8');
+let iconSources = motor + await readFile('src/app.js', 'utf8') + await readFile('src/demo.js', 'utf8');
 for (const filename of ['www/aura/config.example.json', 'www/aura/config.json', 'legacy/dashboard/aura_dashboard.yaml']) {
   try { iconSources += await readFile(filename, 'utf8'); } catch (_) {}
 }

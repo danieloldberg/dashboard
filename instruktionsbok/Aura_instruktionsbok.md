@@ -51,6 +51,10 @@ Listan påverkar sidorna, inte enhetskort på exempelvis Hem.
 | `_kameror` | Kameralista; `[]` hittar kamerorna automatiskt |
 | `_att_gora` | En vanlig `todo.…`-lista |
 | `_handla` | Inköpslista, exempelvis `todo.ica_att_handla` |
+| `_enheter` | Extra rutor på Hem: `{entity, namn, ikon, varde, enhet, varaktighet}` – switchar, timers (t.ex. kupévärmaren), hjälpare |
+| `_vitvaror` | Statusrader i Hushåll: `{entity, namn, ikon}` för tvätt/tork/disk/ugn |
+| `_matsedel` | Skolans matsedel i Hushåll: `{entity, namn}` – sensorer med rätter i `courses`/`meals` |
+| `_huslage`, `_huslage_slut` | Husets energiläge (select + sluttid) i Värme, t.ex. Normal/Super Saver |
 | `_kalendrar` | Lista med `calendar.…`; `[]` hittar dem automatiskt |
 | `_vilo` | Minuter till viloskärm, eller `false` |
 | `_norrsken`, `_radar` | Aktiverar externa prognos-/karttjänster |
@@ -107,6 +111,73 @@ innan du kopierar appen. Okända ikoner får en frågeteckenikon som reserv.
 ```
 
 Detta är ett utdrag som läggs under `mitt_hem`, inte en komplett `config.json`.
+
+### Laddbox, smartladdning, vitvaror, matsedel och extra enheter
+
+Tillval från hemmets Desktop Dashboard. Alla är frivilliga; utan dem ser
+sidorna ut som i originalet. Fullständig genomgång finns i
+[Funktionsöversikten](Funktionsoversyn.md).
+
+**Elbilens laddbox och smartladdning** läggs i `_elbil`-blocket:
+
+```json
+"_elbil": {
+  "box_prefix": "garo_wallbox",
+  "smart_prefix": "ev_smart_charging",
+  "service": "sensor.bil_service_km",
+  "laddlage": "input_select.laddlage",
+  "laddlage_pa": "input_datetime.laddlage_pa",
+  "laddlage_av": "input_datetime.laddlage_av"
+}
+```
+
+- `box_prefix` hittar laddboxens sensorer (`status`, `charging_power`,
+  `charging_current`, `daily_energy`, `session_energy`, `temperature`,
+  `current_limit`). Statusraden *Laddboxen* visas på elbilskortet och
+  dag/session/temp/maxström som nyckeltal längst ner på Energi.
+- `smart_prefix` hittar smartladdningens status-, plan- och
+  inställningsentiteter (t.ex. EV Smart Charging). Kortet **Smart laddning**
+  på Energi visar status på svenska, planerat pass, 48 staplar över två dygn,
+  *Starta nu/Stoppa* och – under *Inställningar* – prisgräns, minsta SoC,
+  tider och flaggorna.
+- `laddlage` med tiderna hör till samma kort (*Laddläge & schema*).
+- `service` visar *Service om … km* på elbilskortet.
+
+**Extra enheter på Hem** (`_enheter`), t.ex. kupévärmarens timer, TV-pluggen
+och ett volymtak:
+
+```json
+"_enheter": [
+  { "entity": "timer.kupevarmare", "namn": "Kupévärmare", "ikon": "mdi:car-defrost-front", "varaktighet": "00:30:00" },
+  { "entity": "switch.tv_uttag", "namn": "TV Plug", "ikon": "mdi:power-plug-outline" },
+  { "entity": "input_boolean.volymtak", "namn": "TV-volymstak", "ikon": "mdi:volume-high", "varde": "input_number.maxvolym", "enhet": "%" }
+]
+```
+
+Reglaget på rutan växlar/startar. Timern visar *Klar om …* när den går;
+`varde` är en extra hjälpare vars värde visas på rutan och redigeras via
+ikonknappen. Tryck på rutan för enhetens dialog (timerns dialog kan starta,
+pausa och avbryta).
+
+**Vitvaror och matsedel** i Hushåll:
+
+```json
+"_vitvaror": [
+  { "entity": "binary_sensor.washing_machine_status", "namn": "Tvättmaskin", "ikon": "mdi:washing-machine" },
+  { "entity": "sensor.dishwasher_operation_state", "namn": "Diskmaskin", "ikon": "mdi:dishwasher" }
+],
+"_matsedel": [
+  { "entity": "sensor.skola_lunch", "namn": "Skogsgläntan" }
+]
+```
+
+Vitvaror visar status (*Kör*, *Klar*, *Står still* …) och sedan när läget
+ändrades. Matsedelns rätter läses ur sensorns attribut `courses` eller
+`meals`; utan rätter står *Ingen meny idag*.
+
+**Husets läge** i Värme (`_huslage` + `_huslage_slut`): valda läget visas som
+chips (t.ex. *Normal / Super Saver*) och sluttiden som *Slut 19:00*.
+Tryck på chippen för att byta, på tiden för att ändra den.
 
 ## Felsökning
 

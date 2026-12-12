@@ -156,6 +156,14 @@ Versioner före 57 stöds inte av layouten.
   NOAA, RainViewer och Music Assistant-partyskärm behöver nätåtkomst.
 - Nedräkningar som måste fungera när surfplattan sover bör ligga i HA-skripten
   under `skript/`, precis som i originalet.
+- Funktioner från hemmets Desktop Dashboard (laddboxstatistik, smartladdning,
+  laddläge/schema, extra enheter som kupévärmartimer och TV-volymtak,
+  husläge, vitvaror och skolmat) är tillagda som valfria inställningar i
+  `mitt_hem`: `_elbil.box_prefix`, `_elbil.smart_prefix`, `_elbil.service`,
+  `_elbil.laddlage`/`laddlage_pa`/`laddlage_av`, `_enheter`, `_vitvaror`,
+  `_matsedel`, `_huslage` och `_huslage_slut`. Utan dem är appen oförändrad
+  jämfört med originalet. Se [konfigurationsguiden](instruktionsbok/Aura_instruktionsbok.md)
+  och [funktionsöversikten](instruktionsbok/Funktionsoversyn.md).
 
 ## Prova och utveckla lokalt
 

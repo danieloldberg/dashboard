@@ -57,7 +57,9 @@ async function assertParity(fixture) {
   assert.equal(normalize(JSON.stringify(app.engine.k)), normalize(JSON.stringify(old.engine.k)), 'All resolved home settings match');
   const slots = Object.keys(old.engine.S);
   assert.equal(slots.length, 49, 'Audit must cover every original card renderer');
-  assert.deepEqual(Object.keys(app.engine.S), slots);
+  // Nya kortfunktioner från Desktop Dashboard (smartladdning, vitvaror, matsedel) får finnas utöver originalets 49.
+  assert.deepEqual(Object.keys(app.engine.S).filter(x => !slots.includes(x)).sort(), ['matsedel', 'smart', 'vitvaror']);
+  assert.deepEqual(Object.keys(app.engine.S).filter(x => slots.includes(x)), slots);
   const stripCSS = html => normalize(html.replace(/<style>[\s\S]*?<\/style>/g, ''));
   assert.equal(stripCSS(app.engine.skal(app.engine.k)), stripCSS(old.engine.skal(old.engine.k)), 'Navigation, page structure, slots and administration links match');
   for (const name of slots) {
@@ -108,6 +110,12 @@ test('explicit pages control selection, order and navigation without requiring H
 if (process.env.AURA_PARITY_CONFIG) {
   test('the actual imported home retains original navigation, settings, card content and controls', async () => {
     const config = JSON.parse(await readFile(process.env.AURA_PARITY_CONFIG, 'utf8'));
-    await assertParity(parityFixture(config.mitt_hem));
+    // Tilläggen från Desktop Dashboard (standalone.3) har ingen motsvarighet i originalmotorn.
+    // Pariteten gäller den ursprungliga delmängden av inställningarna; tilläggen testas i desktop-features.test.mjs.
+    const hem = JSON.parse(JSON.stringify(config.mitt_hem));
+    delete hem._enheter; delete hem._vitvaror; delete hem._matsedel; delete hem._huslage; delete hem._huslage_slut;
+    if (hem._elbil) { delete hem._elbil.box_prefix; delete hem._elbil.smart_prefix; delete hem._elbil.service;
+      delete hem._elbil.laddlage; delete hem._elbil.laddlage_pa; delete hem._elbil.laddlage_av; }
+    await assertParity(parityFixture(hem));
   });
 }
