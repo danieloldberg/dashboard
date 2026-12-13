@@ -52,9 +52,10 @@ function loadEngine(source, fixture, standalone) {
 
 async function assertParity(fixture) {
   const old = loadEngine(original, fixture, false), app = loadEngine(current, fixture, true);
-  // Bil-sidan (standalone.3) är ett tillägg utöver originalets sidor; filtrera bort den ur jämförelsen.
-  assert.deepEqual(plain(app.engine.SIDOR.filter(x => x[0] !== 'bil')), plain(old.engine.SIDOR));
-  assert.deepEqual(plain(app.engine.sidor(app.engine.k).filter(x => x[0] !== 'bil')), plain(old.engine.sidor(old.engine.k)));
+  // Bil-sidan (standalone.3) och sammanslagningen Garage+Väder→Utomhus är tillägg utöver originalets sidor; filtrera bort dem ur jämförelsen.
+  const utanTillagg = lista => lista.filter(x => !['bil', 'vader', 'portar'].includes(x[0]));
+  assert.deepEqual(plain(utanTillagg(app.engine.SIDOR)), plain(utanTillagg(old.engine.SIDOR)));
+  assert.deepEqual(plain(utanTillagg(app.engine.sidor(app.engine.k))), plain(utanTillagg(old.engine.sidor(old.engine.k))));
   assert.equal(normalize(JSON.stringify(app.engine.k)), normalize(JSON.stringify(old.engine.k)), 'All resolved home settings match');
   const slots = Object.keys(old.engine.S);
   assert.equal(slots.length, 49, 'Audit must cover every original card renderer');
@@ -63,9 +64,12 @@ async function assertParity(fixture) {
   assert.deepEqual(Object.keys(app.engine.S).filter(x => slots.includes(x)), slots);
   const stripCSS = html => normalize(html.replace(/<style>[\s\S]*?<\/style>/g, ''));
   const skalUtanBil = html => stripCSS(html)
-    .replace(/<button class="navk" data-a="sida" data-v="bil"[\s\S]*?<\/button>/, '')
-    .replace(/\n\s*<section class="sida" data-p="bil">[\s\S]*?<\/section>/, '');
-  assert.equal(skalUtanBil(app.engine.skal(app.engine.k)), stripCSS(old.engine.skal(old.engine.k)), 'Navigation, page structure, slots and administration links match');
+    .replace(/<button class="navk" data-a="sida" data-v="(?:bil|portar)"[\s\S]*?<\/button>/, '')
+    .replace(/\n\s*<section class="sida" data-p="(?:bil|portar)">[\s\S]*?<\/section>/, '')
+    .replace(/<div class="kort portlagen" data-s="portlagen"[^>]*><\/div>/g, '')
+    .replace(/<div class="kort portkort" data-s="portgrupp"[^>]*><\/div>/g, '')
+    .replace(/Utomhus/g, 'Väder');
+  assert.equal(skalUtanBil(app.engine.skal(app.engine.k)), skalUtanBil(old.engine.skal(old.engine.k)), 'Navigation, page structure, slots and administration links match');
   for (const name of slots) {
     if (name === 'spa' && !app.engine.k.spa) continue; // Not mounted without a spa.
     const args = name === 'portgrupp' ? ['markis', 'gardin', 'rullgardin', 'garage'] :

@@ -245,13 +245,12 @@ if (!window.Aura || window.Aura.v !== VER) {
   A.SIDOR = [
     ['hem', 'Hem', 'mdi:home-variant-outline', 'Översikt'],
     ['ljus', 'Ljus', 'mdi:lightbulb-group-outline', 'Belysning'],
-    ['portar', 'Gardiner', 'mdi:curtains', 'Gardiner & portar'],
     ['varme', 'Värme', 'mdi:thermostat', 'Värme & klimat'],
     ['media', 'Media', 'mdi:music-note-outline', 'Musik & media'],
     ['energi', 'Energi', 'mdi:lightning-bolt-outline', 'Energi'],
     ['bil', 'Bil', 'mdi:car-electric', 'Bil & laddning'],
     ['sakerhet', 'Säkerhet', 'mdi:shield-home-outline', 'Säkerhet'],
-    ['vader', 'Väder', 'mdi:weather-partly-cloudy', 'Väder'],
+    ['vader', 'Utomhus', 'mdi:weather-partly-cloudy', 'Utomhus'],
     ['hushall', 'Hushåll', 'mdi:silverware-fork-knife', 'Hushållet'],
     ['system', 'System', 'mdi:tune-variant', 'System']
   ];
@@ -286,12 +285,11 @@ if (!window.Aura || window.Aura.v !== VER) {
   A.kedjaAv = kedjaAv; A.KEDJOR = KEDJOR;
   A.hlKedja = (x, stor) => { const c = KEDJOR[x.kedja]; return c ? `<span class="hl-kedja ${stor ? 'stor' : ''}" style="--kb:${c[1]};--kt:${c[2]}">${c[0]}</span>` : `<span class="hl-kedja tom">${ik('mdi:storefront-outline', 13)}</span>`; };
   A.sidor = (k) => {
-    const valda = k.sidor && k.sidor.filter((id, i, ids) => ids.indexOf(id) === i).map(id => A.SIDOR.find(s => s[0] === id)).filter(Boolean);
-    const sidor = valda ? (valda.length ? valda : [A.SIDOR[0]]) : A.SIDOR.filter(([id]) => (id !== 'portar' || k.portar.length) && (id !== 'varme' || k.varme.length) &&
-    (id !== 'energi' || k.el || A.harSolBatt(k) || k.elbil) && (id !== 'bil' || k.elbil) && (id !== 'sakerhet' || k.larm || k.kameror.length || k.dorrar.length) && (id !== 'vader' || k.vader))
-    ;
-    // Bara garage → sidan heter Garage
-    return sidor.map(x => x[0] === 'portar' && k.portar.length && k.portar.every(p => p.typ === 'garage') ? ['portar', 'Garage', 'mdi:garage-variant', 'Garage'] : x);
+    // Garage/portar och Väder är sammanslagna till Utomhus (id 'vader'); gamla 'portar' i _sidor mappas dit och dubbletter tas bort
+    const valda = k.sidor && k.sidor.map(id => id === 'portar' ? 'vader' : id).filter((id, i, ids) => ids.indexOf(id) === i).map(id => A.SIDOR.find(s => s[0] === id)).filter(Boolean);
+    const sidor = valda ? (valda.length ? valda : [A.SIDOR[0]]) : A.SIDOR.filter(([id]) => (id !== 'varme' || k.varme.length) &&
+    (id !== 'energi' || k.el || A.harSolBatt(k) || k.elbil) && (id !== 'bil' || k.elbil) && (id !== 'sakerhet' || k.larm || k.kameror.length || k.dorrar.length) && (id !== 'vader' || k.vader || k.portar.length));
+    return sidor;
   };
 
   // ═════════════ Produktbilder (ritade, tänds och rör sig) ═════════════
@@ -1518,8 +1516,12 @@ if (!window.Aura || window.Aura.v !== VER) {
     .kam-av { position:absolute; inset:0; display:grid; place-content:center; justify-items:center; gap:8px; color:rgba(255,255,255,.5); font-size:13px; }
 
     /* ── Väder ── */
-    .vlay { display:grid; grid-template-columns:minmax(0, 1.2fr) minmax(0, 1fr) 300px; grid-template-rows:auto minmax(0, 1fr) auto; gap:var(--gap); }
-    .vlay > :nth-child(1) { grid-column:1 / 3; } .vlay > :nth-child(2) { grid-column:3; grid-row:1 / 4; } .vlay > :nth-child(3) { grid-column:1; grid-row:2; } .vlay > :nth-child(4) { grid-column:2; grid-row:2; } .vlay > :nth-child(5) { grid-column:1 / 3; grid-row:3; }
+    .vlay { display:grid; grid-template-columns:minmax(0, 1.2fr) minmax(0, 1fr) 300px; grid-template-rows:auto auto auto auto auto auto auto auto; gap:var(--gap); }
+    .vlay > [data-s="vnu"] { grid-column:1 / 3; } .vlay > .vsidokort { grid-column:3; grid-row:1 / -1; }
+    .vlay > [data-s="portlagen"], .vlay > [data-s="portgrupp"] { grid-column:1 / 3; }
+    .vlay > [data-s="vkoll"] { grid-column:1; } .vlay > [data-s="vute"] { grid-column:2; } .vlay > [data-s="vprog"] { grid-column:1 / 3; }
+    /* Portar-korten klipper sitt eget innehåll (app.css ger annars alla kort overflow:visible, så knapprader kan spilla ut) */
+    .aura.aura .vlay > .portlagen, .aura.aura .vlay > .portkort { overflow:hidden; }
     .vnu-kort { padding:0; } .vh { position:relative; isolation:isolate; padding:18px; height:100%; overflow:hidden; border-radius:inherit; }
     .vh-bg { position:absolute; inset:0; z-index:-2; transition:background 1.2s var(--ease); }
     .vh-ljus { color:#1E1A15; --dim:rgba(30,26,21,.62); --yta2:rgba(255,255,255,.42); --text:#1E1A15; }
@@ -5727,9 +5729,8 @@ if (!window.Aura || window.Aura.v !== VER) {
           ${sida('energi', () => `<div class="lay ellay ${A.harSolBatt(k) ? 'medsol' : ''} ${k.elbil ? 'medbil' : ''}${k.elbil && k.elbil.smartP ? ' medsmart' : ''}">${k.elbil ? `<div class="el-vanster">${s('elnu', 'kort rull-y')}${s('elbil', 'kort elbilkort')}</div>` : s('elnu', 'kort rull-y')}${s('elgraf', 'kort elgraf')}${k.elbil && k.elbil.smartP ? s('smart', 'kort smartkort rull-y') : ''}${s('elapp', 'kort elapp')}${A.harSolBatt(k) ? s('solkort', 'kort solkort rull-y') : ''}${s('elstat', 'kort')}</div>`)}
           ${sida('bil', () => `<div class="lay billay ${k.elbil && k.elbil.smartP ? 'medsmart' : ''}">${s('elbil', 'kort elbilkort rull-y')}${k.elbil && k.elbil.smartP ? s('smart', 'kort smartkort rull-y') : ''}${k.elbil && k.elbil.box ? s('boxstat', 'kort') : ''}</div>`)}
           ${sida('sakerhet', () => `<div class="lay saklay ny ${k.kameror.length ? 'medkam' : ''} ${k.handelser ? 'medhand' : ''}">${s('larm', 'kort larmkort rull-y')}${k.kameror.length ? s('kameror', 'kort kamkort') : ''}${k.handelser ? s('handelser', 'kort handkort') : ''}${!k.larm ? s('skydd') : ''}</div>`)}
-          ${sida('vader', () => `<div class="lay vlay">${s('vnu', 'kort vnu-kort')}<div class="kort rull-y vsidokort">${k.radar ? s('vradar', 'radar-slot') : ''}${s('vsido', k.radar ? 'sido-del' : 'sido-slot')}</div>${s('vkoll', 'kort rull-y')}${s('vute', 'kort rull-y')}${s('vprog')}</div>`)}
+          ${sida('vader', () => `<div class="lay vlay">${s('vnu', 'kort vnu-kort')}<div class="kort rull-y vsidokort">${k.radar ? s('vradar', 'radar-slot') : ''}${s('vsido', k.radar ? 'sido-del' : 'sido-slot')}</div>${k.portar.length ? `${s('portlagen', 'kort portlagen')}${PORTTYPER.filter(t => k.portar.some(p => p.typ === t)).map(t => s('portgrupp', 'kort portkort', t)).join('')}` : ''}${s('vkoll', 'kort rull-y')}${s('vute', 'kort rull-y')}${s('vprog')}</div>`)}
           ${sida('varme', () => `<div class="lay vmlay">${s('vmlagen', 'kort portlagen')}${k.varme.map(x => s('varmekort', 'kort vmkort', x.e)).join('')}</div>`)}
-          ${sida('portar', () => `<div class="lay portlay">${s('portlagen', 'kort portlagen')}${PORTTYPER.filter(t => k.portar.some(p => p.typ === t)).map(t => s('portgrupp', 'kort portkort', t)).join('')}</div>`)}
           ${sida('hushall', () => {
             // Hushållet: bara hemmets saker. Spabad och Handla spänner två rader; blir det ett udda kort över blir det sista dubbelt så brett
             const hoga = [k.spa && s('spa', 'kort hk-spa'),

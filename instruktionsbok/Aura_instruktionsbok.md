@@ -22,12 +22,15 @@ inte i versionshanteringen och ändras inte när appen byggs.
 Ange `_sidor` under `mitt_hem` i `config.json`:
 
 ```json
-"_sidor": ["hem", "ljus", "portar", "varme", "energi", "bil", "vader", "hushall"]
+"_sidor": ["hem", "ljus", "varme", "energi", "bil", "vader", "hushall"]
 ```
 
 Listan styr navigationens ordning och vilka sidor som byggs. Exemplet utelämnar
-Media, Säkerhet och System. Alla tillåtna ID:n är `hem`, `ljus`, `portar`,
+Media, Säkerhet och System. Alla tillåtna ID:n är `hem`, `ljus`,
 `varme`, `media`, `energi`, `bil`, `sakerhet`, `vader`, `hushall`, `system`.
+Sidan `vader` heter **Utomhus** i menyerna och innehåller även garage,
+gardiner och markiser. Det gamla ID:t `portar` i listan ger samma
+Utomhus-sida (en gång, på `portar`-postens plats om den kommer först).
 Valda sidor visas även om deras enheter ännu inte har konfigurerats.
 Utan `_sidor` gäller originalets automatiska sidval.
 Dubbletter och okända ID:n ignoreras; om inga giltiga sidor återstår visas Hem.

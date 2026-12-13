@@ -21,13 +21,14 @@ bild-/kartvisning, MJPEG, driftläge, sugkraft, position, volym och sensorhistor
 |---|---|
 | Hem | Rum, klimat, enheter, scener, närvaro, väder, elpris, välkomst- och godnattfunktioner |
 | Ljus | Rumsval, dimring, färg, scener, ljuseffekter och partyläge |
-| Gardiner/Garage | Markiser, gardiner, rullgardiner, garage och lägen |
 | Värme | Termostater, temperatur, driftlägen och gemensamma lägen |
 | Media | Spelare, uppspelning, volym, bibliotek, kö, TV och Music Assistant |
 | Energi | Timpriser idag/imorgon, billigaste tider, apparatkostnader, förbrukning, sol/batteri och elbil |
 | Bil | Elbilen i bred form, laddboxens nyckeltal och Smart laddning (samma kort som på Energi, i större format) |
 | Säkerhet | Larm, kodpanel, dörrar, lås, sensorer, kameror, loggbok och Frigate |
-| Väder | Nuvarande väder, prognoser, radar, pollen, varningar, måne och norrsken |
+| Utomhus | Nuvarande väder, prognoser, radar, pollen, varningar, måne och
+|  | norrsken – samt markiser, gardiner, rullgardiner, garage och deras lägen
+|  | (Garage- och Väder-sidorna sammanslagna; gamla `portar` i `_sidor` mappas hit) |
 | Hushåll | Inköp/erbjudanden, skanning, att göra, kalender, dammsugare/karta, kaffe, buss, växter och spa |
 | System | Teman, diagnos, hälsa, server, batterier och administrationslänkar |
 

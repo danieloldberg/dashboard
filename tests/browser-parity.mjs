@@ -33,7 +33,7 @@ try {
       await page.evaluate(() => document.fonts.ready);
       assert.equal(await page.evaluate(() => document.fonts.check('400 16px Manrope')), true);
       const nav = await page.locator('.nav [data-a="sida"]').evaluateAll(elements => elements.map(el => el.dataset.v));
-      if (fixture.name === 'full') assert.equal(nav.length, 11); // 10 originalsidor + Bil (fixture har _elbil)
+      if (fixture.name === 'full') assert.equal(nav.length, 10); // Garage+Väder sammanslagna till Utomhus (-1), Bil tillagd (+1)
       assert.ok(nav.includes('energi') && nav.includes('vader'), 'Real configuration, not demo-only visibility');
       for (const id of nav) {
         await page.locator(`.nav [data-v="${id}"]`).click();

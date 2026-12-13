@@ -157,3 +157,17 @@ test('timer-rutan startar timern med konfigurerad varaktighet', async () => {
   assert.ok(calls.some(([dom, tj, data]) => dom === 'timer' && tj === 'start' && data.entity_id === 'timer.kup_varmare' && data.duration === '00:30:00'),
     'timer.start ska anropas med varaktigheten');
 });
+
+test('Garage och Väder är sammanslagna till Utomhus; gamla portar i _sidor mappas dit', () => {
+  const settings = JSON.parse(JSON.stringify(medElbil));
+  settings._sidor = ['hem', 'portar', 'vader', 'energi'];
+  const { engine } = loadEngine(settings);
+  assert.deepEqual(JSON.parse(JSON.stringify(engine.sidor(engine.k).map(s => s[0]))), ['hem', 'vader', 'energi']);
+  assert.equal(engine.SIDOR.find(s => s[0] === 'vader')[1], 'Utomhus');
+  assert.ok(!engine.SIDOR.some(s => s[0] === 'portar'));
+  const skal = engine.skal(engine.k);
+  assert.doesNotMatch(skal, /data-p="portar"/);
+  assert.match(skal, /data-s="portlagen"/, 'garagelägena ligger på Utomhus-sidan');
+  assert.match(skal, /data-s="portgrupp"/, 'garagegruppen ligger på Utomhus-sidan');
+  assert.match(skal, /data-s="vprog"/, 'väderprognosen ligger kvar på samma sida');
+});
