@@ -1223,6 +1223,9 @@ if (!window.Aura || window.Aura.v !== VER) {
     .billay .eb-bil { height:110px; }
     @media not all and (min-width:1000px) and (min-height:580px) { .billay { display:flex; flex-direction:column; } .billay > [data-s="elbil"] { overflow:visible; } }
     .smartkort { display:flex; flex-direction:column; } .smartkort .kh { margin-bottom:10px; }
+    /* Utfällda inställningar får rulla inuti kortet i stället för att blåsa upp sidan och trycka ner grannkorten.
+       Dubbla .aura + .kort krävs för att slå app.css-regeln som ger alla kort max-height:none/overflow:visible. */
+    .aura.aura .kort.smartkort { max-height:440px; max-height:min(440px, 52vh); overflow-y:auto; }
     .sm-plan { display:flex; align-items:baseline; gap:8px; font-size:13px; font-weight:800; } .sm-plan span { color:var(--dim); font-weight:700; font-size:12px; }
     .sm-bars { display:grid; grid-template-columns:repeat(48, minmax(0, 1fr)); gap:2px; height:34px; align-items:end; margin:10px 0 4px; }
     .sm-bars i { display:block; border-radius:2px; background:var(--yta3); height:22%; transition:height .5s var(--ease); } .sm-bars i.pa { background:var(--acc); height:100%; } .sm-bars i.nu { box-shadow:inset 0 0 0 1.5px var(--text); }
