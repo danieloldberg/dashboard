@@ -108,6 +108,7 @@ test('laddbox och smartladdning hittas via prefix och visas i korten', () => {
   assert.match(smartHtml, /Smart laddning/);
   assert.match(smartHtml, /Starta nu/);
   assert.match(smartHtml, /sm-axel/, 'tidaxel under staplarna');
+  assert.match(smartHtml, /class="sm-nu" style="left:[\d.]+%"/, 'nu-pil positionerad vid aktuell timme');
   assert.match(smartHtml, /Imorgon/, 'midnattsmarkering i axeln');
   assert.match(smartHtml, /andel av timmen/, 'förklaring av stapplehöjden');
   assert.doesNotMatch(smartHtml, /Prisgräns/, 'inställningar fällda som standard');

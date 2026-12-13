@@ -1229,6 +1229,9 @@ if (!window.Aura || window.Aura.v !== VER) {
     .sm-axel { display:grid; grid-template-columns:repeat(48, minmax(0, 1fr)); gap:2px; margin-top:3px; font-size:9.5px; font-weight:700; color:var(--svag); }
     .sm-axel span { text-align:center; white-space:nowrap; overflow:visible; } .sm-axel .dagdel { color:var(--acc); } .sm-axel .nu { color:var(--text); font-weight:800; }
     .sm-note { font-size:10.5px; color:var(--svag); font-weight:600; text-align:right; margin-top:2px; }
+    .sm-wrap { position:relative; padding-top:11px; } .sm-wrap .sm-bars { margin-top:0; }
+    .sm-nu { position:absolute; top:0; left:0; width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent; border-top:8px solid var(--text); transform:translateX(-50%); animation:smpil 2s ease-in-out infinite; }
+    @keyframes smpil { 0%, 100% { transform:translate(-50%, 0); } 50% { transform:translate(-50%, 3px); } }
     .sm-knappar { display:flex; gap:6px; margin-top:12px; } .sm-knappar button { flex:1; display:flex; align-items:center; justify-content:center; gap:5px; padding:8px 6px; border-radius:14px; background:var(--yta2); font-size:12px; font-weight:800; }
     .sm-knappar button.go { background:color-mix(in srgb, var(--ok) 16%, var(--yta)); color:var(--ok); } .sm-knappar button.stop { background:color-mix(in srgb, var(--fel) 14%, var(--yta)); color:var(--fel); }
     .sm-rad { display:flex; align-items:center; gap:9px; width:100%; text-align:left; padding:8px 2px; border-top:1px solid var(--rad); font-size:13px; font-weight:800; color:var(--text); }
@@ -3556,7 +3559,7 @@ if (!window.Aura || window.Aura.v !== VER) {
       const axel = d.bars.map((n, i) => { const dt = new Date(d.barsStart + i * 36e5), h = dt.getHours(), midnatt = i > 0 && h === 0;
         const text = midnatt ? (dt.toDateString() === imorgon ? 'Imorgon' : dt.toLocaleDateString('sv-SE', { weekday: 'short' }).replace('.', '')) : (h % 6 === 0 || i === d.nuBar ? String(h).padStart(2, '0') : '');
         return `<span class="${midnatt ? 'dagdel' : ''} ${i === d.nuBar ? 'nu' : ''}">${text}</span>`; }).join('');
-      return `<div class="sm-bars" title="Planerad laddning närmaste 48 timmarna – höjden visar andelen av timmen">${d.bars.map((n, i) => `<i class="${n ? 'pa' : ''} ${i === d.nuBar ? 'nu' : ''}"${n ? ` style="height:${n * 25}%"` : ''} title="kl ${String(new Date(d.barsStart + i * 36e5).getHours()).padStart(2, '0')}: ${n ? n + '/4 av timmen planerad' : 'ej planerad'}"></i>`).join('')}</div><div class="sm-axel">${axel}</div><div class="sm-note">Höjd = andel av timmen som är planerad (1/4–4/4)</div>`; })() : '';
+      return `<div class="sm-wrap"><span class="sm-nu" style="left:${((d.nuBar + .5) / 48 * 100).toFixed(2)}%" title="Nu"></span><div class="sm-bars" title="Planerad laddning närmaste 48 timmarna – höjden visar andelen av timmen">${d.bars.map((n, i) => `<i class="${n ? 'pa' : ''} ${i === d.nuBar ? 'nu' : ''}"${n ? ` style="height:${n * 25}%"` : ''} title="kl ${String(new Date(d.barsStart + i * 36e5).getHours()).padStart(2, '0')}: ${n ? n + '/4 av timmen planerad' : 'ej planerad'}"></i>`).join('')}</div></div><div class="sm-axel">${axel}</div><div class="sm-note">Höjd = andel av timmen som är planerad (1/4–4/4)</div>`; })() : '';
     const oppen = !!A.smartOppna;
     return kh('mdi:ev-station', 'Smart laddning', `<span class="pill ${d.statusF}">${esc(d.statusTxt)}</span>`)
       + (d.planTxt ? `<div class="sm-plan">${ik('mdi:calendar-clock-outline', 16)}<b>${esc(d.planTxt)}</b></div>` : '')
