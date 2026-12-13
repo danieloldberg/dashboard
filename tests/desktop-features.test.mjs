@@ -176,3 +176,27 @@ test('Garage och Väder är sammanslagna till Utomhus; gamla portar i _sidor map
   assert.match(skal, /data-s="portgrupp"/, 'garagegruppen ligger på Utomhus-sidan');
   assert.match(skal, /data-s="vprog"/, 'väderprognosen ligger kvar på samma sida');
 });
+
+test('Energi-knappen får kr-badgen i stället för anonym prick när elen är billig', () => {
+  const { engine, hass } = loadEngine(medElbil);
+  const k = engine.k;
+  const midnatt = new Date(); midnatt.setHours(0, 0, 0, 0);
+  const mk = (dag, fn) => Array.from({ length: 24 }, (_, h) => ({ start: new Date(+midnatt + dag * 864e5 + h * 36e5).toISOString(), value: fn(h) }));
+  const btn = { dataset: { v: 'energi' } };
+  const rot = { querySelectorAll: () => [btn] };
+  const elpris = hass.states['sensor.elpris'];
+  // Billigt nu: priset under gränsen (1 kr/kWh) hela dygnet
+  elpris.state = '0.4';
+  elpris.attributes.raw_today = mk(0, () => 0.4); elpris.attributes.raw_tomorrow = mk(1, () => 0.4);
+  elpris.last_updated = '2026-12-13T00:00:00+01:00';
+  engine.prickSatt(rot, k);
+  assert.equal(btn.dataset.prick, 'ok');
+  assert.equal(btn.dataset.pricktxt, 'kr');
+  // Dyrt nu och billigast först imorgon: pricken och texten ska bort
+  elpris.state = '2.0';
+  elpris.attributes.raw_today = mk(0, () => 2); elpris.attributes.raw_tomorrow = mk(1, h => h >= 4 && h < 7 ? 0.2 : 2);
+  elpris.last_updated = '2026-12-13T01:00:00+01:00';
+  engine.prickSatt(rot, k);
+  assert.equal(btn.dataset.prick, undefined);
+  assert.equal(btn.dataset.pricktxt, undefined);
+});

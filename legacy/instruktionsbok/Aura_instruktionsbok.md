@@ -1005,7 +1005,7 @@ En liten prick vid en sida i menyn visar att något har hänt där:
 
 | Färg | Sida | När |
 |---|---|---|
-| Grön | Energi | Elen är billig just nu, eller det är en av dygnets billigaste timmar |
+| Grön badge med **kr** | Energi | Elen är billig just nu, eller det är en av dygnets billigaste timmar (badgen ersätter den anonyma gröna pricken) |
 | Gul | Säkerhet | En dörr eller ett fönster står öppet |
 | Röd | Säkerhet, Väder, System | Larmet har gått, SMHI varnar, eller något viktigt under *Hälsa* |
 | Blå | Hushåll | En växt behöver vatten |
