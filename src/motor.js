@@ -1210,7 +1210,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     .ellay.medsmart > [data-s="smart"] { grid-column:2; grid-row:2; } .ellay.medsmart > [data-s="elapp"] { grid-column:3; grid-row:2; }
     .ellay.medsmart.medsol > [data-s="solkort"] { grid-column:3; grid-row:3; } .ellay.medsmart.medsol > [data-s="elstat"] { grid-row:4; }
     /* Andra raden får dela höjden med första så surfplattan (1024×600) slipper klippta kort; smartkortet rullar i sig när inställningarna fälls ut */
-    .ellay.medsmart { grid-template-rows:minmax(0, 1fr) minmax(0, 1fr) auto; } .ellay.medsmart.medsol { grid-template-rows:minmax(0, 1fr) minmax(0, 1fr) auto auto; }
+    .ellay.medsmart { grid-template-rows:auto minmax(0, 1fr) auto; } .ellay.medsmart.medsol { grid-template-rows:auto minmax(0, 1fr) auto auto; }
     .ellay.medsmart .smartkort, .ellay.medsmart .elapp { min-height:0; }
     .ellay.medsmart .appar-g { grid-template-columns:repeat(auto-fit, minmax(128px, 1fr)); gap:8px; } .ellay.medsmart .ap { padding:9px 11px; } .ellay.medsmart .ap-v { font-size:18px; }
     .ellay.medsmart .sm-bars { height:26px; margin:8px 0 2px; }
