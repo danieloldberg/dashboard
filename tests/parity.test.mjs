@@ -64,6 +64,8 @@ async function assertParity(fixture) {
   assert.deepEqual(Object.keys(app.engine.S).filter(x => slots.includes(x)), slots);
   const stripCSS = html => normalize(html.replace(/<style>[\s\S]*?<\/style>/g, ''));
   const skalUtanBil = html => stripCSS(html)
+    .replace(/<div class="el-vanster">(<div[^>]*data-s="elnu"[^>]*><\/div>)<div[^>]*data-s="elbil"[^>]*><\/div><\/div>/, '$1')
+    .replace(/ medbil/g, '')
     .replace(/<button class="navk" data-a="sida" data-v="(?:bil|portar)"[\s\S]*?<\/button>/, '')
     .replace(/\n\s*<section class="sida" data-p="(?:bil|portar)">[\s\S]*?<\/section>/, '')
     .replace(/<div class="kort portlagen" data-s="portlagen"[^>]*><\/div>/g, '')
@@ -76,7 +78,9 @@ async function assertParity(fixture) {
       name === 'varmekort' ? app.engine.k.varme.map(item => item.e) : [''];
     for (const arg of args) {
       const before = old.engine.S[name](arg, old.engine.k);
-      const after = app.engine.S[name](arg, app.engine.k);
+      let after = app.engine.S[name](arg, app.engine.k);
+      // Elbilsrutans/förslagets länk går till Bil-sidan i stället för Energi (standalone.3+)
+      if (name === 'enheter' || name === 'forslag') after = after.replace(/data-v="bil"/g, 'data-v="energi"');
       assert.equal(normalize(after), normalize(before), 'Original card content: ' + name + '/' + arg);
     }
   }

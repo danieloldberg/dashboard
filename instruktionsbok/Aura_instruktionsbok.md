@@ -140,7 +140,7 @@ sidorna ut som i originalet. Fullständig genomgång finns i
   dag/session/temp/maxström som nyckeltal på Bil-sidan (se nedan).
 - `smart_prefix` hittar smartladdningens status-, plan- och
   inställningsentiteter (t.ex. EV Smart Charging). Kortet **Smart laddning**
-  på Bil-sidan (och i kompakt form på Energi) visar status på svenska, planerat pass, 48 timstaplar över två dygn (höjden = andel av timmen som planeras) med tidaxel och nu-pil vid aktuell timme,
+  på Bil-sidan visar status på svenska, planerat pass, 48 timstaplar över två dygn (höjden = andel av timmen som planeras) med tidaxel och nu-pil vid aktuell timme,
   *Starta nu/Stoppa* och – under *Inställningar* – prisgräns, minsta SoC,
   tider och flaggorna.
 - `laddlage` med tiderna hör till samma kort (*Laddläge & schema*).
@@ -149,10 +149,11 @@ sidorna ut som i originalet. Fullständig genomgång finns i
 **Bil-sidan** dyker upp i menyerna när `_elbil` är inställt (eller när
 `bil` står i `_sidor`). Där samlas elbilen i bred form (med mätarrutorna
 *TILL %*, kostnad och lås), Smart laddning-kortet och laddboxens nyckeltal.
-Energi-sidan behåller samtidigt det kompakta elbilskortet under *Just nu*,
-så elpriserna och bilen går att nå från båda hållen. Vill du bara ha sidan
-via `_sidor` ordnar du ordningen där; utan `bil` i listan visas inget
-Bil-avsnitt och Energi ser ut som förr.
+Energi-sidan innehåller bara elpris, förbrukning och sol/batteri – allt
+om bilen bor på Bil-sidan. Hem-rutan för elbilen och förslaget om att
+sätta i laddkabeln länkar dit. Utan `bil` i `_sidor` (och utan `_elbil`
+i autoläget) finns ingen bilöversikt alls, så behåll `bil` i listan om
+du vill ha sidan.
 
 **Extra enheter på Hem** (`_enheter`), t.ex. kupévärmarens timer, TV-pluggen
 och ett volymtak:

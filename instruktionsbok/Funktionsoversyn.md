@@ -24,7 +24,7 @@ bild-/kartvisning, MJPEG, driftläge, sugkraft, position, volym och sensorhistor
 | Värme | Termostater, temperatur, driftlägen och gemensamma lägen |
 | Media | Spelare, uppspelning, volym, bibliotek, kö, TV och Music Assistant |
 | Energi | Timpriser idag/imorgon, billigaste tider, apparatkostnader, förbrukning, sol/batteri och elbil |
-| Bil | Elbilen i bred form, laddboxens nyckeltal och Smart laddning (samma kort som på Energi, i större format) |
+| Bil | Elbilen i bred form, laddboxens nyckeltal och Smart laddning |
 | Säkerhet | Larm, kodpanel, dörrar, lås, sensorer, kameror, loggbok och Frigate |
 | Utomhus | Nuvarande väder, prognoser, radar, pollen, varningar, måne och
 |  | norrsken – samt markiser, gardiner, rullgardiner, garage och deras lägen
@@ -53,10 +53,10 @@ testas i `tests/desktop-features.test.mjs`.
 
 | Desktop Dashboard | I Aura |
 |---|---|
-| Garo laddbox-kort (status, effekt, ström, dag/session, start/stopp) | Elbilskortet: laddboxrad via `_elbil.box_prefix` + `laddbox` (på **Bil**-sidan och kompakt på Energi); laddboxens nyckeltal på Bil-sidan |
+| Garo laddbox-kort (status, effekt, ström, dag/session, start/stopp) | Elbilskortet: laddboxrad via `_elbil.box_prefix` + `laddbox` (på **Bil**-sidan); laddboxens nyckeltal på samma sida |
 | EV6-service (km kvar) | Elbilskortet: rad via `_elbil.service` |
 | Laddläge + schemalagda tider (laddläges-väljare + på/av-tider) | Smartladdningskortets inställningar, via `_elbil.laddlage`, `laddlage_pa`, `laddlage_av` |
-| Smart laddning (EV Smart Charging: status, 48 h-plan, prisgräns, SoC, tider, start/stopp) | Eget kort **Smart laddning** på den nya **Bil**-sidan (och kompakt på Energi), via `_elbil.smart_prefix`. Planen visas som 48 timstaplar (höjden = andel av timmen som planeras, 1/4–4/4) med tidaxel och nu-pil vid aktuell timme; detaljer under *Inställningar* |
+| Smart laddning (EV Smart Charging: status, 48 h-plan, prisgräns, SoC, tider, start/stopp) | Eget kort **Smart laddning** på den nya **Bil**-sidan, via `_elbil.smart_prefix`. Planen visas som 48 timstaplar (höjden = andel av timmen som planeras, 1/4–4/4) med tidaxel och nu-pil vid aktuell timme; detaljer under *Inställningar* |
 | Kupévärmare (timer, 30 min) | Hem-ruta via `_enheter` (timer-stöd även i enhetsdialogen: starta/pausa/avbryt) |
 | TV Plug, TV-volymstak, Blockera barnsurf | Hem-rutor via `_enheter` (växla på rutan; volymtakets värde visas och ändras via ikonknappen) |
 | Energy Mode + Super Saver-tid | **Värme**, i lägeskortet: `_huslage` + `_huslage_slut` |

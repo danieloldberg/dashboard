@@ -288,7 +288,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     // Garage/portar och Väder är sammanslagna till Utomhus (id 'vader'); gamla 'portar' i _sidor mappas dit och dubbletter tas bort
     const valda = k.sidor && k.sidor.map(id => id === 'portar' ? 'vader' : id).filter((id, i, ids) => ids.indexOf(id) === i).map(id => A.SIDOR.find(s => s[0] === id)).filter(Boolean);
     const sidor = valda ? (valda.length ? valda : [A.SIDOR[0]]) : A.SIDOR.filter(([id]) => (id !== 'varme' || k.varme.length) &&
-    (id !== 'energi' || k.el || A.harSolBatt(k) || k.elbil) && (id !== 'bil' || k.elbil) && (id !== 'sakerhet' || k.larm || k.kameror.length || k.dorrar.length) && (id !== 'vader' || k.vader || k.portar.length));
+    (id !== 'energi' || k.el || A.harSolBatt(k)) && (id !== 'bil' || k.elbil) && (id !== 'sakerhet' || k.larm || k.kameror.length || k.dorrar.length) && (id !== 'vader' || k.vader || k.portar.length));
     return sidor;
   };
 
@@ -2489,7 +2489,7 @@ if (!window.Aura || window.Aura.v !== VER) {
       }
       // Elbilen behöver laddas
       if (k.elbil && h >= 17 && h < 23) { const d = A.elbilData(k);
-        if (d && d.soc != null && !d.kabel && d.soc < 50) add(`elbil:${dag}`, { t: `${k.elbil.namn} har ${Math.round(d.soc)} %`, s: `Sätt i laddkabeln ikväll.${d.billig ? ` Billigast att ladda kl ${String(d.billig.fr.h).padStart(2, '0')}–${String((d.billig.fr.h + d.billig.n) % 24).padStart(2, '0')}.` : ''}`, knapp: 'Visa bilen', a: 'data-a="sida" data-v="energi"' }); }
+        if (d && d.soc != null && !d.kabel && d.soc < 50) add(`elbil:${dag}`, { t: `${k.elbil.namn} har ${Math.round(d.soc)} %`, s: `Sätt i laddkabeln ikväll.${d.billig ? ` Billigast att ladda kl ${String(d.billig.fr.h).padStart(2, '0')}–${String((d.billig.fr.h + d.billig.n) % 24).padStart(2, '0')}.` : ''}`, knapp: 'Visa bilen', a: 'data-a="sida" data-v="bil"' }); }
       // Servern mår dåligt
       if (k.server) { const sv = k.server, v = (id) => id ? tal(id) : null, disk = v(sv.disk), temp = v(sv.temp), ram = v(sv.ram);
         const pr = disk >= 90 ? ['disk', `Disken på servern är ${Math.round(disk)} % full`, 'Rensa gamla säkerhetskopior eller spara historiken kortare tid.']
@@ -2856,7 +2856,7 @@ if (!window.Aura || window.Aura.v !== VER) {
         if (d && d.soc != null) { const lb = d.id.laddbox, lbPa = lb && S(lb).state === 'on';
           rutor.push(enhet({ namn: k.elbil.namn, sub: `${d.laddar ? 'Laddar' : d.full && d.kabel ? 'Fulladdad' : d.kabel ? 'Ansluten' : `${d.rack != null ? Math.round(d.rack) + ' km' : 'Ej ansluten'}`} · ${Math.round(d.soc)} %`,
             ikon: d.laddar ? 'mdi:car-electric' : 'mdi:car-electric-outline', pa: d.laddar, c: '61,220,132', produkt: A.bilSvg(k.elbil, d).replace('<svg ', '<svg class="produkt bil" '),
-            attr: 'data-a="sida" data-v="energi"', tgl: lb ? `<button class="vxl ${lbPa ? 'pa' : ''}" data-a="tj" data-d="${lb.split('.')[0]}.toggle" data-e="${lb}" aria-label="Laddning"></button>` : '' })); } }
+            attr: 'data-a="sida" data-v="bil"', tgl: lb ? `<button class="vxl ${lbPa ? 'pa' : ''}" data-a="tj" data-d="${lb.split('.')[0]}.toggle" data-e="${lb}" aria-label="Laddning"></button>` : '' })); } }
       // Spabadet
       if (k.spa) { const d = A.spaData(k);
         if (d) { const T = A.spaText(d);
@@ -5726,7 +5726,7 @@ if (!window.Aura || window.Aura.v !== VER) {
             <div class="kort bib"><label class="sokfalt">${ik('mdi:magnify', 20)}<input type="search" enterkeyhint="search" placeholder="Sök låtar, artister, album, radio …"
               oninput="window.Aura.sokSnart(this)" onkeydown="if (event.key === 'Enter') { window.Aura.sokNu(this.value); this.blur(); }"></label>
               ${s('mflikar', 'mflikar')}${s('mlista', 'mlista rull-y')}</div></div>`)}
-          ${sida('energi', () => `<div class="lay ellay ${A.harSolBatt(k) ? 'medsol' : ''} ${k.elbil ? 'medbil' : ''}${k.elbil && k.elbil.smartP ? ' medsmart' : ''}">${k.elbil ? `<div class="el-vanster">${s('elnu', 'kort rull-y')}${s('elbil', 'kort elbilkort')}</div>` : s('elnu', 'kort rull-y')}${s('elgraf', 'kort elgraf')}${k.elbil && k.elbil.smartP ? s('smart', 'kort smartkort rull-y') : ''}${s('elapp', 'kort elapp')}${A.harSolBatt(k) ? s('solkort', 'kort solkort rull-y') : ''}${s('elstat', 'kort')}</div>`)}
+          ${sida('energi', () => `<div class="lay ellay ${A.harSolBatt(k) ? 'medsol' : ''}">${s('elnu', 'kort rull-y')}${s('elgraf', 'kort elgraf')}${s('elapp', 'kort elapp')}${A.harSolBatt(k) ? s('solkort', 'kort solkort rull-y') : ''}${s('elstat', 'kort')}</div>`)}
           ${sida('bil', () => `<div class="lay billay ${k.elbil && k.elbil.smartP ? 'medsmart' : ''}">${s('elbil', 'kort elbilkort rull-y')}${k.elbil && k.elbil.smartP ? s('smart', 'kort smartkort rull-y') : ''}${k.elbil && k.elbil.box ? s('boxstat', 'kort') : ''}</div>`)}
           ${sida('sakerhet', () => `<div class="lay saklay ny ${k.kameror.length ? 'medkam' : ''} ${k.handelser ? 'medhand' : ''}">${s('larm', 'kort larmkort rull-y')}${k.kameror.length ? s('kameror', 'kort kamkort') : ''}${k.handelser ? s('handelser', 'kort handkort') : ''}${!k.larm ? s('skydd') : ''}</div>`)}
           ${sida('vader', () => `<div class="lay vlay">${s('vnu', 'kort vnu-kort')}<div class="kort rull-y vsidokort">${k.radar ? s('vradar', 'radar-slot') : ''}${s('vsido', k.radar ? 'sido-del' : 'sido-slot')}</div>${k.portar.length ? `${s('portlagen', 'kort portlagen')}${PORTTYPER.filter(t => k.portar.some(p => p.typ === t)).map(t => s('portgrupp', 'kort portkort', t)).join('')}` : ''}${s('vkoll', 'kort rull-y')}${s('vute', 'kort rull-y')}${s('vprog')}</div>`)}

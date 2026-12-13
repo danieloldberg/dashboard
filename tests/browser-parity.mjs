@@ -44,11 +44,14 @@ try {
         assert.ok(bounds?.width > 200 && bounds?.height > 30, 'Page is visible: ' + id);
       }
       await page.locator('.nav [data-v="energi"]').click();
-      await page.waitForFunction(() => document.querySelector('.sida[data-p="energi"] [data-s="elbil"]').textContent.trim());
-      assert.ok((await page.locator('.sida[data-p="energi"] [data-s="elbil"]').textContent()).includes(fixture.settings._elbil.namn));
-      assert.equal(await page.locator('[data-s="elgraf"] .stapel').count(), 48, 'Today and tomorrow electricity prices are rendered');
       await page.waitForFunction(() => document.querySelector('.aura').dataset.sida === 'energi');
+      assert.equal(await page.locator('[data-s="elgraf"] .stapel').count(), 48, 'Today and tomorrow electricity prices are rendered');
+      assert.equal(await page.locator('.sida[data-p="energi"] [data-s="elbil"]').count(), 0, 'Bilens kort bor på Bil-sidan, inte Energi');
       await page.screenshot({ path: `test-results/${fixture.name}-energi.png`, fullPage: true, animations: 'disabled' });
+      await page.locator('.nav [data-v="bil"]').click();
+      await page.waitForFunction(() => document.querySelector('.aura').dataset.sida === 'bil');
+      assert.ok((await page.locator('.sida[data-p="bil"] [data-s="elbil"]').textContent()).includes(fixture.settings._elbil.namn), 'Elbilen visas på Bil-sidan');
+      await page.screenshot({ path: `test-results/${fixture.name}-bil.png`, fullPage: true, animations: 'disabled' });
 
       if (fixture.name === 'full') {
         await page.evaluate(() => window.Aura.info(document.body, 'climate.huset'));

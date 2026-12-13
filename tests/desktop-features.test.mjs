@@ -147,6 +147,11 @@ test('extra enheter, vitvaror, matsedel och husläge renderas där de hör hemma
   assert.match(skal, /data-s="boxstat"/);
   assert.match(skal, /data-s="vitvaror"/);
   assert.match(skal, /data-s="matsedel"/);
+  const energiAvsnitt = (skal.match(/<section class="sida" data-p="energi">[\s\S]*?<\/section>/) || [''])[0];
+  assert.ok(energiAvsnitt, 'Energi-sektionen finns i skalet');
+  assert.doesNotMatch(energiAvsnitt, /data-s="(?:elbil|smart)"/, 'bilstyrningen bor på Bil-sidan, inte Energi');
+  assert.doesNotMatch(energiAvsnitt, /el-vanster/, 'vänsterkolumnen med elbilen är borttagen från Energi');
+  assert.match(engine.S.enheter('', k), /data-v="bil"/, 'Hem-rutan för elbilen länkar till Bil-sidan');
 });
 
 test('timer-rutan startar timern med konfigurerad varaktighet', async () => {
