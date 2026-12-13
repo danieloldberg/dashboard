@@ -2016,7 +2016,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     @keyframes prickIn { from { transform:scale(0); } }
     @media not all and (min-width:1000px) and (min-height:580px) { .navk[data-prick]::after { top:5px; right:calc(50% - 13px); width:7px; height:7px; } }
     /* Energi-badge med text i stället för anonym prick: säger direkt att elen är billig just nu */
-    .navk[data-pricktxt]::after { content:attr(data-pricktxt); left:50%; right:auto; top:1px; width:auto; height:auto; padding:2px 6px; border-radius:999px; font-size:10px; font-weight:800; letter-spacing:.02em; line-height:1.25; color:#fff; white-space:nowrap; transform:translateX(-50%); }
+    .navk[data-pricktxt]::after { content:attr(data-pricktxt); left:auto; right:2px; top:2px; width:auto; height:auto; padding:2px 6px; border-radius:999px; font-size:10px; font-weight:800; letter-spacing:.02em; line-height:1.25; color:#fff; white-space:nowrap; }
     /* Viloskärmens djur */
     .aura.vilo-pa > :not(.vilo) { visibility:hidden; }
     .vl-and { animation:vlAnd var(--t) ease-in-out infinite alternate; animation-delay:var(--d); }
@@ -5931,7 +5931,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     return p; };
   A.prickSatt = (rot, k) => { const p = A.prickar(k);
     rot.querySelectorAll('.navk[data-v]').forEach(b => { const f = p[b.dataset.v] || ''; if ((b.dataset.prick || '') !== f) {
-      if (f) { b.dataset.prick = f; if (b.dataset.v === 'energi' && f === 'ok') b.dataset.pricktxt = 'kr'; else delete b.dataset.pricktxt; }
+      if (f) { b.dataset.prick = f; if (b.dataset.v === 'energi' && f === 'ok') b.dataset.pricktxt = '$'; else delete b.dataset.pricktxt; }
       else { delete b.dataset.prick; delete b.dataset.pricktxt; } } }); };
   // Kort som har mer text än som får plats: tona ut nederkanten och visa en "Mer"-knapp som rullar vidare
   A.merKoll = (rot) => rot.querySelectorAll(`.sida[data-p="${A.sida}"] .vlay > .kort.rull-y`).forEach(c => {

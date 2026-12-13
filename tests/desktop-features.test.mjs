@@ -177,7 +177,7 @@ test('Garage och Väder är sammanslagna till Utomhus; gamla portar i _sidor map
   assert.match(skal, /data-s="vprog"/, 'väderprognosen ligger kvar på samma sida');
 });
 
-test('Energi-knappen får kr-badgen i stället för anonym prick när elen är billig', () => {
+test('Energi-knappen får dollarbadgen i stället för anonym prick när elen är billig', () => {
   const { engine, hass } = loadEngine(medElbil);
   const k = engine.k;
   const midnatt = new Date(); midnatt.setHours(0, 0, 0, 0);
@@ -191,7 +191,7 @@ test('Energi-knappen får kr-badgen i stället för anonym prick när elen är b
   elpris.last_updated = '2026-12-13T00:00:00+01:00';
   engine.prickSatt(rot, k);
   assert.equal(btn.dataset.prick, 'ok');
-  assert.equal(btn.dataset.pricktxt, 'kr');
+  assert.equal(btn.dataset.pricktxt, '$');
   // Dyrt nu och billigast först imorgon: pricken och texten ska bort
   elpris.state = '2.0';
   elpris.attributes.raw_today = mk(0, () => 2); elpris.attributes.raw_tomorrow = mk(1, h => h >= 4 && h < 7 ? 0.2 : 2);
