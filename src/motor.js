@@ -1225,7 +1225,10 @@ if (!window.Aura || window.Aura.v !== VER) {
     .smartkort { display:flex; flex-direction:column; } .smartkort .kh { margin-bottom:10px; }
     .sm-plan { display:flex; align-items:baseline; gap:8px; font-size:13px; font-weight:800; } .sm-plan span { color:var(--dim); font-weight:700; font-size:12px; }
     .sm-bars { display:grid; grid-template-columns:repeat(48, minmax(0, 1fr)); gap:2px; height:34px; align-items:end; margin:10px 0 4px; }
-    .sm-bars i { display:block; border-radius:2px; background:var(--yta3); height:22%; } .sm-bars i.pa { background:var(--acc); height:100%; } .sm-bars i.nu { box-shadow:inset 0 0 0 1.5px var(--text); }
+    .sm-bars i { display:block; border-radius:2px; background:var(--yta3); height:22%; transition:height .5s var(--ease); } .sm-bars i.pa { background:var(--acc); height:100%; } .sm-bars i.nu { box-shadow:inset 0 0 0 1.5px var(--text); }
+    .sm-axel { display:grid; grid-template-columns:repeat(48, minmax(0, 1fr)); gap:2px; margin-top:3px; font-size:9.5px; font-weight:700; color:var(--svag); }
+    .sm-axel span { text-align:center; white-space:nowrap; overflow:visible; } .sm-axel .dagdel { color:var(--acc); } .sm-axel .nu { color:var(--text); font-weight:800; }
+    .sm-note { font-size:10.5px; color:var(--svag); font-weight:600; text-align:right; margin-top:2px; }
     .sm-knappar { display:flex; gap:6px; margin-top:12px; } .sm-knappar button { flex:1; display:flex; align-items:center; justify-content:center; gap:5px; padding:8px 6px; border-radius:14px; background:var(--yta2); font-size:12px; font-weight:800; }
     .sm-knappar button.go { background:color-mix(in srgb, var(--ok) 16%, var(--yta)); color:var(--ok); } .sm-knappar button.stop { background:color-mix(in srgb, var(--fel) 14%, var(--yta)); color:var(--fel); }
     .sm-rad { display:flex; align-items:center; gap:9px; width:100%; text-align:left; padding:8px 2px; border-top:1px solid var(--rad); font-size:13px; font-weight:800; color:var(--text); }
@@ -3509,11 +3512,13 @@ if (!window.Aura || window.Aura.v !== VER) {
     const [statusTxt, statusF] = statusId ? (SMARTSTAT[S(statusId).state] || [forsta(String(S(statusId).state).replace(/_/g, ' ')), '']) : ['Okänd status', ''];
     // Planerad laddning: fönster ur attributen, annars ur schemat (15-minuterspass med värde > 0)
     const schema = Array.isArray(a.charging_schedule) ? a.charging_schedule : [];
-    let planTxt = '', bars = [], nuBar = -1;
+    let planTxt = '', bars = [], nuBar = -1, barsStart = 0;
     const nu = Date.now();
     if (schema.length) {
       const t0 = Date.parse(schema[0].start) || nu;
-      bars = Array.from({ length: 48 }, (_, i) => schema.some(x => { const t = Date.parse(x.start); return t >= t0 + i * 36e5 && t < t0 + (i + 1) * 36e5 && +x.value > 0; }));
+      barsStart = t0;
+      // En stapel per timme; höjden (antalet 0–4) visar hur stor del av timmen som är planerad (kvartar)
+      bars = Array.from({ length: 48 }, (_, i) => schema.filter(x => { const t = Date.parse(x.start); return t >= t0 + i * 36e5 && t < t0 + (i + 1) * 36e5 && +x.value > 0; }).length);
       nuBar = klamp(Math.floor((nu - t0) / 36e5), 0, 47);
     }
     const sT = Date.parse(a.charging_start_time || ''), eT = Date.parse(a.charging_stop_time || '');
@@ -3530,7 +3535,7 @@ if (!window.Aura || window.Aura.v !== VER) {
     const sel = (suffix, label, sub) => { const e = id('select', suffix); if (!e) return null; const v = S(e).state;
       return { e, label, sub, ikon: 'mdi:menu-down', varde: v === 'None' ? 'Inget' : v }; };
     const aktId = id('switch', 'smart_charging_activated');
-    return { statusId, statusTxt, statusF, planTxt, bars, nuBar, aktId,
+    return { statusId, statusTxt, statusF, planTxt, bars, nuBar, barsStart, aktId,
       varden: [num('electricity_price_limit', 'Prisgräns', 'Ladda bara under den här nivån', 'kr/kWh', 2), num('minimum_ev_soc', 'Minsta SoC', 'Behåll minst så här mycket', '%', 0),
         sel('charge_completion_time', 'Klart senast', '18:00-kortet: senast färdig'), sel('charge_start_time', 'Tidigast start', 'Börja aldrig före')].filter(Boolean),
       vxl: [...(id('switch', 'ev_connected') ? [{ e: id('switch', 'ev_connected'), label: 'Bil inkopplad', sub: '', ikon: 'mdi:car-connected' }] : []),
@@ -3547,10 +3552,15 @@ if (!window.Aura || window.Aura.v !== VER) {
       laddage.push({ e: c.laddlage, label: 'Laddläge', sub: v === 'Scheduled' ? 'Följer tiderna nedan' : '', ikon: 'mdi:playlist-check', varde: { On: 'På', Off: 'Av', Scheduled: 'Schemalagt' }[v] || v }); }
     if (c.laddlagePa && S(c.laddlagePa)) laddage.push({ e: c.laddlagePa, label: 'Starttid', sub: '', ikon: 'mdi:clock-start', varde: String(S(c.laddlagePa).state).slice(0, 5) });
     if (c.laddlageAv && S(c.laddlageAv)) laddage.push({ e: c.laddlageAv, label: 'Stopptid', sub: '', ikon: 'mdi:clock-end', varde: String(S(c.laddlageAv).state).slice(0, 5) });
+    const staplar = d.bars.length ? (() => { const imorgon = new Date(Date.now() + 864e5).toDateString();
+      const axel = d.bars.map((n, i) => { const dt = new Date(d.barsStart + i * 36e5), h = dt.getHours(), midnatt = i > 0 && h === 0;
+        const text = midnatt ? (dt.toDateString() === imorgon ? 'Imorgon' : dt.toLocaleDateString('sv-SE', { weekday: 'short' }).replace('.', '')) : (h % 6 === 0 || i === d.nuBar ? String(h).padStart(2, '0') : '');
+        return `<span class="${midnatt ? 'dagdel' : ''} ${i === d.nuBar ? 'nu' : ''}">${text}</span>`; }).join('');
+      return `<div class="sm-bars" title="Planerad laddning närmaste 48 timmarna – höjden visar andelen av timmen">${d.bars.map((n, i) => `<i class="${n ? 'pa' : ''} ${i === d.nuBar ? 'nu' : ''}"${n ? ` style="height:${n * 25}%"` : ''} title="kl ${String(new Date(d.barsStart + i * 36e5).getHours()).padStart(2, '0')}: ${n ? n + '/4 av timmen planerad' : 'ej planerad'}"></i>`).join('')}</div><div class="sm-axel">${axel}</div><div class="sm-note">Höjd = andel av timmen som är planerad (1/4–4/4)</div>`; })() : '';
     const oppen = !!A.smartOppna;
     return kh('mdi:ev-station', 'Smart laddning', `<span class="pill ${d.statusF}">${esc(d.statusTxt)}</span>`)
       + (d.planTxt ? `<div class="sm-plan">${ik('mdi:calendar-clock-outline', 16)}<b>${esc(d.planTxt)}</b></div>` : '')
-      + (d.bars.length ? `<div class="sm-bars" title="Planerad laddning närmaste 48 timmarna">${d.bars.map((pa, i) => `<i class="${pa ? 'pa' : ''} ${i === d.nuBar ? 'nu' : ''}"></i>`).join('')}</div>` : '')
+      + staplar
       + (d.startId || d.stoppId ? `<div class="sm-knappar">${d.startId ? `<button class="go" data-a="tj" data-d="button.press" data-e="${d.startId}">${ik('mdi:play-circle', 16)}Starta nu</button>` : ''}${d.stoppId ? `<button class="stop" data-a="tj" data-d="button.press" data-e="${d.stoppId}">${ik('mdi:stop-circle', 16)}Stoppa</button>` : ''}</div>` : '')
       + (d.aktId ? vxlRad({ e: d.aktId, label: 'Smart laddning', sub: 'Styr laddningen efter elpriset', ikon: 'mdi:flash-outline' }) : '')
       + `<button class="sm-oppna ${oppen ? 'oppen' : ''}" data-a="smartinst">Inställningar ${ik('mdi:chevron-down', 16)}</button>`

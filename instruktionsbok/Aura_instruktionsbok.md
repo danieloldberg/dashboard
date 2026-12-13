@@ -137,7 +137,7 @@ sidorna ut som i originalet. Fullständig genomgång finns i
   dag/session/temp/maxström som nyckeltal på Bil-sidan (se nedan).
 - `smart_prefix` hittar smartladdningens status-, plan- och
   inställningsentiteter (t.ex. EV Smart Charging). Kortet **Smart laddning**
-  på Bil-sidan (och i kompakt form på Energi) visar status på svenska, planerat pass, 48 staplar över två dygn,
+  på Bil-sidan (och i kompakt form på Energi) visar status på svenska, planerat pass, 48 timstaplar över två dygn (höjden = andel av timmen som planeras) med tidaxel,
   *Starta nu/Stoppa* och – under *Inställningar* – prisgräns, minsta SoC,
   tider och flaggorna.
 - `laddlage` med tiderna hör till samma kort (*Laddläge & schema*).

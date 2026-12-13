@@ -55,7 +55,7 @@ testas i `tests/desktop-features.test.mjs`.
 | Garo laddbox-kort (status, effekt, ström, dag/session, start/stopp) | Elbilskortet: laddboxrad via `_elbil.box_prefix` + `laddbox` (på **Bil**-sidan och kompakt på Energi); laddboxens nyckeltal på Bil-sidan |
 | EV6-service (km kvar) | Elbilskortet: rad via `_elbil.service` |
 | Laddläge + schemalagda tider (laddläges-väljare + på/av-tider) | Smartladdningskortets inställningar, via `_elbil.laddlage`, `laddlage_pa`, `laddlage_av` |
-| Smart laddning (EV Smart Charging: status, 48 h-plan, prisgräns, SoC, tider, start/stopp) | Eget kort **Smart laddning** på den nya **Bil**-sidan (och kompakt på Energi), via `_elbil.smart_prefix`. Planen visas som 48 staplar; detaljer under *Inställningar* |
+| Smart laddning (EV Smart Charging: status, 48 h-plan, prisgräns, SoC, tider, start/stopp) | Eget kort **Smart laddning** på den nya **Bil**-sidan (och kompakt på Energi), via `_elbil.smart_prefix`. Planen visas som 48 timstaplar (höjden = andel av timmen som planeras, 1/4–4/4) med tidaxel; detaljer under *Inställningar* |
 | Kupévärmare (timer, 30 min) | Hem-ruta via `_enheter` (timer-stöd även i enhetsdialogen: starta/pausa/avbryt) |
 | TV Plug, TV-volymstak, Blockera barnsurf | Hem-rutor via `_enheter` (växla på rutan; volymtakets värde visas och ändras via ikonknappen) |
 | Energy Mode + Super Saver-tid | **Värme**, i lägeskortet: `_huslage` + `_huslage_slut` |

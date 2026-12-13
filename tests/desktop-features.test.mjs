@@ -88,6 +88,9 @@ test('laddbox och smartladdning hittas via prefix och visas i korten', () => {
   assert.equal(smart.statusTxt, 'Laddar nu');
   assert.equal(smart.bars.length, 48);
   assert.ok(smart.bars.some(Boolean), 'planerade pass ska markeras');
+  assert.equal(smart.bars[23], 2, 'start 23:30 ger 2/4 i timme 23');
+  assert.equal(smart.bars[24], 4, 'hel planerad timme ger 4/4');
+  assert.equal(smart.bars[29], 2, 'stopp 05:30 ger 2/4 i timme 05');
   assert.match(smart.planTxt, /05:30/, 'planerad laddning ska ha en sluttid oavsett om passet startat än eller inte');
   assert.equal(smart.startId, 'button.smartladdning_manually_start_charging');
   assert.ok(smart.varden.some(x => x.label === 'Prisgräns' && x.varde.includes('kr/kWh')));
@@ -104,6 +107,9 @@ test('laddbox och smartladdning hittas via prefix och visas i korten', () => {
   const smartHtml = engine.S.smart('', k);
   assert.match(smartHtml, /Smart laddning/);
   assert.match(smartHtml, /Starta nu/);
+  assert.match(smartHtml, /sm-axel/, 'tidaxel under staplarna');
+  assert.match(smartHtml, /Imorgon/, 'midnattsmarkering i axeln');
+  assert.match(smartHtml, /andel av timmen/, 'förklaring av stapplehöjden');
   assert.doesNotMatch(smartHtml, /Prisgräns/, 'inställningar fällda som standard');
   engine.smartOppna = true;
   const smartOppna = engine.S.smart('', k);
